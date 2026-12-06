@@ -29,3 +29,9 @@ Thumbs.db
 test-results/
 screenshots-out/
 /freebuff-sites-build/
+
+# Freebuff Sites deploy staging (rebuilt on every deploy)
+/sites-deploy/
+/.sites-secrets/
+/sites-deploy.json
+/artifacts/

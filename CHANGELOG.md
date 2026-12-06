@@ -1,3 +1,29 @@
+# 1.52.1 — نشر Freebuff Sites: Workers AI اختياري، أصول الـ SPA، تهيئة D1 ذاتية
+
+**التاريخ:** 2026-12-06
+**الأساس:** v1.52.0 — لا تغيير في سلوك Cloudflare Workers، فقط قدرة على النشر في بيئات لا توفّر Workers AI ولا توجّه الأصول تلقائيًا.
+
+## Workers AI صار اختياريًا (سبب رفض النشر)
+- كان `wrangler.jsonc` يعلن `"ai": { "binding": "AI" }` وكود الـ Worker يفترض وجوده — وFreebuff Sites يرفض نشر أي Worker يعلن Workers AI.
+- الآن `Env.AI` اختياري، والربط معلّق في `wrangler.jsonc` بتعليق يوضح كيف يعاد تفعيله. كل مسار يعتمد عليه (Gemo Lite، توليد الصور المدمج) يفحص الربط أولاً ويرد **503 صادقًا** (`model_unavailable`) بدل أن ينفجر على `undefined` — والباقي يعمل كما هو.
+
+## الـ Worker يخدم الأصول (سبب ظهور 404)
+- في Workers توجّه `run_worker_first` مسارات `/v1/*` فقط إلى الـ Worker، وكتبقي الأصول للمنصة. المنصات التي تمرّر كل طلب إلى الـ Worker (Freebuff Sites) كانت تحصل على `Not found` لكل صفحة.
+- الآن: أي مسار غير `/v1/` يمرّ إلى `env.ASSETS` عند وجود الربط، ومسار عميل غير موجود (SPA route) يُخدَم بهيكل `index.html` — مطابق لـ `not_found_handling: single-page-application` الذي أضفناه أيضًا إلى `wrangler.jsonc`.
+
+## D1 يهيّئ نفسه
+- `quota.ts` ينشئ `users` و`usage_daily` بـ`CREATE TABLE IF NOT EXISTS` عند أول استخدام (نفس أعمدة `migrations/0001_init.sql`) — قاعدة بيانات جديدة لم تعد تفشل عند أول فحص حصة. وأي مسار يحتاج قاعدة بيانات بدون ربط `DB` يرد **503 صادقًا** بدل رمي خطأ داخلي.
+
+## سلسلة الأدوات
+- `.nvmrc` و`engines.node` إلى **22**: خط نشر المشروع يشغّل `npx wrangler` الذي يرفض Node < 22.12.
+- CSP: سماح `https://static.cloudflareinsights.com` لأن منصة الاستضافة تحقن سكربت التحليلات في صفحة الـ SPA (كان يُحجب ويطبع خطأ في الـ console).
+
+## النشر المتحقق منه
+- نشر **preview** لمشروع مستقل (لم نلمس موقع محادثة أخرى): `https://gemo-chat-w0nps2-preview.freebuff.site` — مفاتيح Firebase العامة، وMIMO_BASE_URL، وDAILY_TOKEN_LIMIT كمتغيرات، وقاعدة D1 باسم `DB`.
+- تم التحقق: الصفحة 200، الأصول المهشّرة 200 بـ`immutable`، `sw.js` و`manifest` 200، مسار عميل عميق 200، `/healthz` و`/version` 200، `/v1/models` 401 بدون توكن، preflight لأصل أجنبي 403، والـ CSP في الـ console نظيفة بعد السماح بسكربت التحليلات.
+
+---
+
 # 1.52.0 — تقسيم سجل الأدوات + اختبارات أمان وتدفّق كامل
 
 **التاريخ:** 2026-12-06

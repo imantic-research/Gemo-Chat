@@ -19,6 +19,42 @@ export const secondsUntilUtcMidnight = (timestamp = Date.now()): number => {
   return Math.max(1, Math.ceil((midnight - timestamp) / 1000));
 };
 
+/**
+ * v1.52.1 — idempotent schema bootstrap (mirrors migrations/0001_init.sql).
+ *
+ * A freshly provisioned D1 (a new deployment, a preview database) has no tables,
+ * so the very first quota check used to fail with "no such table". The tables are
+ * created on first use instead of requiring an out-of-band migration step; the
+ * statement set stays identical to the migration file.
+ */
+let schemaReady = false;
+const ensureQuotaSchema = async (db: D1Database): Promise<void> => {
+  if (schemaReady) return;
+  await db.batch([
+    db.prepare(
+      `CREATE TABLE IF NOT EXISTS users (
+         uid TEXT PRIMARY KEY,
+         email TEXT,
+         display_name TEXT,
+         created_at INTEGER NOT NULL DEFAULT 0,
+         last_seen_at INTEGER NOT NULL DEFAULT 0
+       )`,
+    ),
+    db.prepare(
+      `CREATE TABLE IF NOT EXISTS usage_daily (
+         uid TEXT NOT NULL,
+         day TEXT NOT NULL,
+         prompt_tokens INTEGER NOT NULL DEFAULT 0,
+         completion_tokens INTEGER NOT NULL DEFAULT 0,
+         requests INTEGER NOT NULL DEFAULT 0,
+         updated_at INTEGER NOT NULL DEFAULT 0,
+         PRIMARY KEY (uid, day)
+       )`,
+    ),
+  ]);
+  schemaReady = true;
+};
+
 export interface QuotaSnapshot {
   day: string;
   used: number;
@@ -43,6 +79,7 @@ export const getQuota = async (
   limit: number,
   day = utcDayFor(),
 ): Promise<QuotaSnapshot> => {
+  await ensureQuotaSchema(db);
   const row = await db
     .prepare(
       'SELECT prompt_tokens, completion_tokens, requests FROM usage_daily WHERE uid = ? AND day = ?',
@@ -79,6 +116,7 @@ export const recordUsage = async (
   completionTokens: number,
   day = utcDayFor(),
 ): Promise<void> => {
+  await ensureQuotaSchema(db);
   await db
     .prepare(
       `INSERT INTO usage_daily (uid, day, prompt_tokens, completion_tokens, requests, updated_at)
@@ -99,6 +137,7 @@ export const touchUser = async (
   email: string | null,
   displayName: string | null,
 ): Promise<void> => {
+  await ensureQuotaSchema(db);
   await db
     .prepare(
       `INSERT INTO users (uid, email, display_name, created_at, last_seen_at)

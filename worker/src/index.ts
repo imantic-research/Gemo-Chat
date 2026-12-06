@@ -82,9 +82,13 @@ import {
 
 export interface Env {
   DB: D1Database;
-  /** v1.42.0 — Cloudflare Workers AI binding: Gemo Cloud image generation runs
-   * in-house (@cf/black-forest-labs/FLUX-1-schnell), no external image key. */
-  AI: WorkersAiBinding;
+  /** v1.42.0 — Cloudflare Workers AI binding: Gemo Cloud image generation and the
+   * Gemo Lite tier run in-house (@cf/*), no external key.
+   * v1.52.1 — OPTIONAL: Freebuff Sites does not provide a Workers AI binding, so a
+   * deployment without `ai` in its Wrangler config must still build and serve. Every
+   * call site checks the binding first and answers with an honest 503 instead of
+   * throwing on undefined. */
+  AI?: WorkersAiBinding;
   FIREBASE_API_KEY: string;
   FIREBASE_PROJECT_ID: string;
   MIMO_BASE_URL: string;
@@ -108,6 +112,11 @@ export interface Env {
   RATE_LIMIT_PER_MINUTE?: string;
   /** Reported by /version so a deploy can be identified without guesswork. */
   GEMO_VERSION?: string;
+  /** v1.52.1 — static assets binding. On Cloudflare Workers the platform serves
+   * assets before the Worker (`run_worker_first`), so this is never hit there; on
+   * Freebuff Sites every request reaches the Worker, so non-API paths are
+   * forwarded to the assets binding instead of returning 404. */
+  ASSETS?: { fetch(request: Request): Promise<Response> };
 }
 
 /** Minimal structural type for the Workers AI binding (no external types dep) */
@@ -132,6 +141,14 @@ const errorPayload = (message: string, code: string, status: number): Response =
 
 const requireAuth = async (request: Request, env: Env) =>
   verifyFirebaseIdToken(env.FIREBASE_API_KEY, extractBearerToken(request));
+
+/** Honest answer when a feature needs the optional Workers AI binding (v1.52.1). */
+const missingAiResponse = (feature: string): Response =>
+  errorPayload(
+    `${feature} runs on Cloudflare Workers AI, which is not bound in this deployment. Bind the AI binding in the Worker configuration, or use an image/chat provider configured in Settings → Providers.`,
+    'model_unavailable',
+    503,
+  );
 
 /**
  * v1.48.5 — Resolve the caller's effective daily token limit: the DAILY_TOKEN_LIMIT
@@ -434,6 +451,8 @@ const handleWorkersAiChat = async (
   estimated: number,
   record: (usage: { prompt: number; completion: number } | null) => Promise<void>,
 ): Promise<Response> => {
+  // v1.52.1 — optional binding: no AI in this deployment (Freebuff Sites) → 503.
+  if (!env.AI) return missingAiResponse('The Gemo Lite tier');
   const cfModel = resolveUpstreamModel(WORKERS_AI_PUBLIC_ID);
   const input = buildWorkersAiInput(payload);
 
@@ -1013,6 +1032,9 @@ const handleImageGeneration = async (request: Request, env: Env): Promise<Respon
     throw error;
   }
 
+  // v1.52.1 — optional binding: no AI in this deployment (Freebuff Sites) → 503.
+  if (!env.AI) return missingAiResponse('Built-in image generation');
+
   // flux-1-schnell: 4-step distilled model, returns { image: base64 }.
   // phoenix-1.0 returns a binary ReadableStream — collected and base64-encoded.
   // Both shapes are normalized to a base64 data payload below.
@@ -1153,6 +1175,17 @@ const handleBrowserRun = async (request: Request, env: Env): Promise<Response> =
 // Router
 // ---------------------------------------------------------------------------
 
+/** Routes that read or write D1 (`users`, `usage_daily`, `feature_flags`). */
+const DB_BACKED_PATHS = new Set([
+  '/v1/chat/completions',
+  '/v1/images/generations',
+  '/v1/me',
+  '/v1/quota',
+  '/v1/flags',
+  '/v1/browser-run',
+  '/v1/admin/flags',
+]);
+
 const handleRequest = async (
   request: Request,
   env: Env,
@@ -1160,6 +1193,18 @@ const handleRequest = async (
 ): Promise<Response> => {
     const url = new URL(request.url);
     const path = url.pathname;
+
+    // v1.52.1 — a deployment can legitimately have no D1 bound (Freebuff Sites
+    // preview, a static-only test). Answer honestly instead of throwing inside
+    // the first query. /v1/models and /v1/provider-test do not touch storage, so
+    // the model list and provider checks keep working without a database.
+    if (!env.DB && DB_BACKED_PATHS.has(path)) {
+      return errorPayload(
+        'This deployment has no D1 database bound (DB), so quota, identity sync, flags, browser runs and Composio are unavailable. Bind a D1 database named DB and redeploy.',
+        'storage_unavailable',
+        503,
+      );
+    }
 
     try {
       // ---- Public models list (auth required: no metadata leaks) ----
@@ -1267,6 +1312,9 @@ const handleRequest = async (
 
       // ---- Composio (all routes keyed by the Firebase UID) ----
       if (path.startsWith('/v1/composio/')) {
+        if (!env.DB) {
+          return errorPayload('This deployment has no D1 database bound (DB).', 'storage_unavailable', 503);
+        }
         const user = await requireAuth(request, env);
         const key = env.COMPOSIO_API_KEY;
         const route = path.slice('/v1/composio/'.length);
@@ -1442,6 +1490,21 @@ export default {
       // handleRequest already maps known errors; this is the last-resort net.
       const message = error instanceof Error ? error.message : 'Internal error';
       response = errorPayload(message, 'internal_error', 500);
+    }
+    // v1.52.1 — the SPA shell, /static/*, the manifest and the favicons live in
+    // the assets binding. Workers Static Assets normally answers these before the
+    // Worker runs; platforms without that routing (Freebuff Sites) send every
+    // request here, so forward instead of 404-ing the whole app.
+    if (response.status === 404 && !path.startsWith('/v1/') && env.ASSETS) {
+      const asset = await env.ASSETS.fetch(request);
+      if (asset.status !== 404) return asset;
+      // Client-side route (e.g. /settings/providers): serve the shell so the SPA
+      // router can resolve it, exactly like not_found_handling on Workers.
+      const shellUrl = new URL(request.url);
+      shellUrl.pathname = '/index.html';
+      shellUrl.search = '';
+      const shell = await env.ASSETS.fetch(new Request(shellUrl.toString(), request));
+      return shell.status === 404 ? asset : shell;
     }
     return finalizeResponse(response, origin, requestId, startedAt, path, request.method);
   },

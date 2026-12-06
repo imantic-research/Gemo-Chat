@@ -12,9 +12,16 @@
   "assets": {
     "directory": "dist",
     "binding": "ASSETS",
+    // Client-side routes resolve to the SPA shell (the Worker has the same
+    // fallback for platforms that route everything through it).
+    "not_found_handling": "single-page-application",
     "run_worker_first": ["/v1/*"]
   },
-  "ai": { "binding": "AI" },
+  // v1.52.1 — Workers AI is OPTIONAL: the Worker activates the binding when it is
+  // present (Gemo Lite + built-in image generation) and answers an honest 503 when
+  // it is not. It is commented out because Freebuff Sites does not provide a
+  // Workers AI binding and refuses to publish a Worker that declares one. Uncomment
+  // on a deployment that has Workers AI enabled.
   "d1_databases": [
     {
       "binding": "DB",
