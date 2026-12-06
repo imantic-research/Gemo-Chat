@@ -35,7 +35,7 @@ const METAPHOR_WORDS_RE = /^\s*(?:صور[هة]\s*(?:فقط)?|فقط\s+صور[ه�
 const stripEmojisOnlyForPrompt = (text: string): string => {
   // 图像 prompt 保留 emoji 作为语义提示（🐈 = cat）—— 只删纯装饰符号（重复掌声/星）。
   return text
-    .replace(/(?:[\u2700-\u27BF\uFE0F]{2,})+/g, ' ')
+    .replace(/(?:[\u2700-\u27BF]\uFE0F?){2,}/g, ' ')
     .replace(/\s{2,}/g, ' ')
     .trim()
 }

@@ -1,3 +1,40 @@
+# 1.51.0 — تقوية الأمان والجودة دون أي تغيير في السلوك المرئي (حزمة الأسابيع 1 و4 من خطة المراجعة)
+
+**التاريخ:** 2026-12-06
+**الأساس:** v1.50.0 — نفس مسار التطوير، بلا أي نسخة موازية، وبلا حذف أي ميزة مستخدم.
+
+## الأمان (الـ Worker)
+- **CORS متسق** (بند 38/98): كان الـ preflight يرد `Access-Control-Allow-Origin: *` لكل نطاق بينما الاستجابات الفعلية بلا CORS إطلاقًا — أي نداء cross-origin يمرّ ثم يفشل بغموض. الآن قائمة سماح صريحة (`ALLOWED_ORIGINS`) والافتراضي same-origin فقط، و`Vary: Origin` على كل استجابة، و`403` لأي preflight غير مسموح — لا `*` في أي مسار.
+- **تحديد معدل نطاقي** (`worker/src/rateLimit.ts`، بند 39): نافذة منزلقة لكل هوية — IP قبل أي عمل (حماية الحافة) ثم uid بعد المصادقة (حماية المستخدم من نفسه ومن NAT مشترك)، مع `Retry-After` صادق. القابل للضبط عبر `RATE_LIMIT_PER_MINUTE`.
+- **هيدرات تقوية** (بند 40): `nosniff` · `X-Frame-Options` · `Referrer-Policy` · `Permissions-Policy` · `Cross-Origin-Resource-Policy` على كل استجابة API، و`Cache-Control: no-store` على `/v1/*`.
+- **CSP للـ SPA** عبر `dist/_headers` (يقرأه Workers Static Assets): سياسة تسمح بما يحتاجه التطبيق فعلًا (blob workers لخادم المعاينة، wasm لمفكّكات three وPyodide، https لمزوّدي المستخدم) وتمنع الحقن (`object-src 'none'`, `base-uri 'self'`, `frame-ancestors`)، مع `immutable` للأصول المهشّرة و`no-cache` لـ `index.html` و`sw.js`.
+- **KaTeX**: `trust: false` و`maxExpand` صريحان (بند 41) — المدخلات لا تستطيع استدعاء أوامر HTML؛ mermaid كان `securityLevel: 'strict'` أصلًا.
+
+## الموثوقية والتشغيل
+- **`/healthz` و`/version`** (بند 96) بلا مصادقة: أسرع طريقة لتأكيد أن النشر حيّ وبأي نسخة.
+- **طلب واحد = سطر سجل واحد** (بند 97): `requestId` من `cf-ray` أو مُولَّد، يُعاد للعميل في `X-Request-Id`، ويُسجَّل `{route, method, status, ms}` كـJSON — بلا أي محتوى محادثة أو توكن.
+- **مسارات D1** (بند 22): `migrations/0001_init.sql` ينشئ `users` و`usage_daily` و`feature_flags`؛ قبلها كانت بيئة D1 جديدة تفشل في أول فحص حصة. `npm run db:migrate` محليًا و`db:migrate:remote` للإنتاج.
+
+## الجودة والتنظيف
+- **حذف الكود الميت** (بندان 15/16): `AnimatedIcons` و`BotAvatar` و`ui/dropdown-menu` و`config.ts` و`modelSnapshot.ts` و`MyGemo` و`Analyzing` (+ CSS) — صفر مستهلك في التطبيق، وصفحة My Gemo أُزيلت في v1.40.0.
+- **إصلاح كل تحذيرات oxlint** (بند 28): هروب غير ضروري في `engine.ts`، فئة أحرف مضللة في `imagePrompt.ts`، `new Array` في `VoiceRecorder.tsx`، سبريد `?? {}` في `anchored.ts`، وهروبان في `jsonRepair.ts` و`moduleBundler.ts` — الآن **0 تحذير و0 خطأ**.
+- **CI حقيقي** (بند 59/68): `.github/workflows/ci.yml` يشغّل type → lint → test:unit → build على كل push وPR مع Node مثبّت من `.nvmrc`.
+- **اختبارات وحدات** (بند 60/61): `tests/` على `node --test` يترجم الوحدات الحقيقية عبر `tests/unit-build.mjs` — CORS، محدّد المعدل، `jsonRepair`، `tokenEstimator` (10/10 ناجحة، بلا شبكة ولا مفاتيح).
+- **`_headers` وmanifest**: أيقونات PWA صارت قابلة للتثبيت (بند 19)، و`lang` الافتراضي في `index.html` صار `en` بدل `zh-CN` الثابت (البند 20 مُطبَّق أصلًا في `App.tsx` عند تغيير اللغة).
+
+## المستندات وتجربة المطوّر
+- **README قصير ومنظّم** (بند 69): 88 KB من ملاحظات الإصدارات انتقلت إلى `docs/releases/README-v1.50.0.md`، والجذر الآن: ما هو المشروع، التشغيل، التحقق، البنية، الإعداد، النشر.
+- **`package.json`** (بندان 70/71/72): الاسم `gemo-chat` بدل `chat-demo`، الوصف سطر واحد، `engines.node >= 20` و`.nvmrc`، وسكربتات `ci` و`test:unit` و`db:migrate`.
+- **`CONTRIBUTING.md`** (بند 74) و`SECURITY.md` (بند 75) و`.env.example` (بند 21) و`.editorconfig` (بند 73).
+
+## الحزمة
+- **تقسيم الـ chunks غير المتزامنة** (بند 50): مجموعات `three` و`mermaid` و`katex` و`vendor` بحد أدنى 40 KB — الـ entry الرئيسي يبقى كاملًا (تقسيمه كان سيُسقط React من HTML لأن `HtmlRspackPlugin` يحقن `main` فقط).
+
+## ما لم يُنفَّذ في هذه الحزمة (متعمَّد)
+- تفكيك `stream.ts` / `tools.ts` / العشرات من الـ stores (البنود 1، 2، 3، 5، 6، 7، 8، 9، 10، 11، 13): إعادة هيكلة واسعة تحتاج فرعًا مستقلًا واختبارات e2e حيّة، وتنفيذها هنا كان سيخاطر بسلوك موجود.
+- تشفير مفاتيح المزوّدين في IndexedDB (بند 37): يحتاج طبقة حفظ غير متزامنة أولًا (بند 5).
+- نقل أصول three إلى CDN (بند 49): يكسر العارض ثلاثي الأبعاد دون قياس استهلاكه.
+
 # 1.50.0 — وحدة حالة حية واحدة + إصلاح ربط الحسابات من الجذور + خلفية بلا ضباب ولا خطوط + بطاقات السؤال بنمط Claude + أصوات ألطف + عقد الصور الصادق (Root Rebuild Pass على 1.49.0)
 
 **التاريخ:** 2026-12-06

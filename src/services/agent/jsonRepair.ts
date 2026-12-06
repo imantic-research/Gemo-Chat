@@ -41,7 +41,7 @@ export const repairModelJson = (raw: string): unknown | undefined => {
   // 2) الفوالدات/الأقواس الزائدة قبل نهاية الكائن أو المصفوفة
   const deduped = text
     .replace(/,(\s*[}\]])/g, '$1')
-    .replace(/([{\[])\s*,/g, '$1')
+    .replace(/([{[])\s*,/g, '$1')
   try {
     return JSON.parse(deduped) as unknown
   } catch {

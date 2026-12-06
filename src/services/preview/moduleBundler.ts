@@ -166,8 +166,12 @@ export const bundleModuleGraph = (
     // يبقى في الكود — SyntaxError قطعي داخل الإطار المعزول)
     const stubVarFor = (spec: string): string => {
       const safe = identifierSafe(`${path}:${spec}`)
+      // v1.51.0 (item 28): escape exactly what the emitted single-quoted
+      // string needs — the previous /\"/ regex flagged an unnecessary escape
+      // and left single quotes unescaped inside the message.
+      const quotedSpec = spec.replace(/"/g, '\\"').replace(/'/g, "\\'")
       stubs.push(
-        `const __gemo_stub_${safe} = new Proxy({}, { get(_t, prop) { throw new Error('[gemo-preview] "${spec.replace(/"/g, '\"')}" (imported by ${path}) is not available in the preview: ' + String(prop)); } });`
+        `const __gemo_stub_${safe} = new Proxy({}, { get(_t, prop) { throw new Error('[gemo-preview] "${quotedSpec}" (imported by ${path}) is not available in the preview: ' + String(prop)); } });`
       )
       return `__gemo_stub_${safe}`
     }

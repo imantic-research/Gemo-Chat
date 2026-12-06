@@ -66,7 +66,7 @@ export const VoiceRecorder = ({
       return
     }
     let frame = 0
-    const heights = new Array<number>(BAR_COUNT).fill(10)
+    const heights = Array.from({ length: BAR_COUNT }, () => 10)
     const tick = () => {
       const container = barsRef.current
       if (container) {

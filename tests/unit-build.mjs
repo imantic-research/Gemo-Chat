@@ -1,0 +1,61 @@
+#!/usr/bin/env node
+/**
+ * Unit-test helper (item 60): compile the pure modules with the project's tsc
+ * and import the real output — tests exercise `src/` itself, never a copy.
+ *
+ * Only dependency-free modules belong here: no React, no zustand, no browser
+ * globals. Worker helpers that use Request/Response get `--lib dom`.
+ */
+import { execFileSync } from 'node:child_process'
+import { existsSync, mkdirSync, rmSync } from 'node:fs'
+import { dirname, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
+export const outDir = '/tmp/gemo-unit-tests'
+
+const sources = [
+  'worker/src/cors.ts',
+  'worker/src/rateLimit.ts',
+  'src/services/agent/jsonRepair.ts',
+  'src/services/agent/tokenEstimate.ts',
+]
+
+let built = false
+
+export const buildUnits = () => {
+  if (built) return outDir
+  rmSync(outDir, { recursive: true, force: true })
+  mkdirSync(outDir, { recursive: true })
+  execFileSync(
+    process.platform === 'win32' ? 'npx.cmd' : 'npx',
+    [
+      'tsc',
+      '--ignoreConfig',
+      ...sources,
+      '--outDir',
+      outDir,
+      '--module',
+      'esnext',
+      '--target',
+      'es2022',
+      '--moduleResolution',
+      'bundler',
+      '--lib',
+      'es2022,dom',
+      '--skipLibCheck',
+    ],
+    { cwd: root, stdio: 'pipe' },
+  )
+  built = true
+  return outDir
+}
+
+export const loadUnit = async (name) => {
+  buildUnits()
+  const modulePath = resolve(outDir, `${name}.js`)
+  if (!existsSync(modulePath)) {
+    throw new Error(`compiled module missing: ${modulePath}`)
+  }
+  return import(`file://${modulePath}`)
+}

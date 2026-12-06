@@ -1,16 +1,23 @@
 {
-  "name": "chat-demo",
-  "version": "1.50.0",
-  "description": "v1.50.0 (UI/UX root rebuild pass on 1.49.0): live status unified - the 'Generating response...' header and the Thinking row were the same status shown twice (deriveActivityTimeline excludes thinking from the active slot, so the header fell through to the generic label while a live thinking row sat under it); now the fallthrough header is swallowed whenever a thinking row exists and the ThinkingRow itself carries the phase with a 260ms keyed cross-fade (Thinking <-> Generating response), SquaresLoader badge during the generating phase, and consistent clickability in both phases (thinking content opens from either state). Account linking root fix: linkWithPopup's stale captured User snapshot was the source of the false 'already linked' (the UI showed Not linked after a successful link, the retry hit provider-already-linked and was toasted as an error) - state now syncs from the resolved UserCredential + live auth.currentUser, provider-already-linked is treated as success with a state refresh, account-exists-with-different-credential maps to the takeover path, unlink/takeover use the same discipline. Chat background rebuilt from the roots: the input curtain's hard bg-base stop (a full-width dark band over the accent wash) and the 14px-blur top fade (fog band) are replaced with a 56px 5-stop tinted curtain and a 9px 5-stop accent-tinted veil; wash coverage extended to the full page (gradient bands 42/30% -> 58/42%, glow blobs enlarged with 78-80% falls), radial fall-offs widened to kill gradient banding lines, hue-rotate 30 -> 16deg to remove edge fringing. Interactive question cards rebuilt to the Claude reference in Gemo's design language: numbered-circle option rows with hairline dividers (the number IS the keyboard hint), filled brand circle when selected, checkmark for multi-select, Something-else pencil row, one clean footer (Skip + primary), the standalone reply-input and key-hint rows retired, and the questionnaire got per-question pagination (< n / N > with RTL-aware chevrons). Sounds: softer richer synth (12ms linear attack + exponential release + octave harmonic layer, reply is a calm C-major arpeggio, error is a mellow sine fall), default ON, one speaker toggle in the composer (Volume2/VolumeX) and the whole Settings sound panel retired (dead CSS + i18n pruned). Image generation root fix for the 'no image model configured' false refusal: catalog metadata that lies text-only about id-signature image models no longer poisons the registry (stale metadata-unsupported records are dropped at ingest, server-receipt stays authoritative), auto-discovery scans ALL configured providers (active first) instead of only the active one, metadata-only exclusions no longer block id-signature matches, and the Settings > Providers > Image Model section is real again (provider/model selects + a Test button that fires a real generation and records receipts). Provider copy tightened (shorter hints), Custom Instructions refined (unified section icon, desc-on-selected-only personality grid, brand-ring selected state, softer focus rings, hairline preview card). TypeCheck zero errors, oxlint zero errors, golden traces 22/22, chat-intel 17/17, security 23/23, governance 70/70, rootfix 36/36, preview 43/43, media 40/40, reliability 51/51, autonomy 53/53.",
+  "name": "gemo-chat",
+  "version": "1.51.0",
+  "description": "Gemo — AI chat and agent workspace (React SPA + Cloudflare Worker proxy).",
   "license": "MIT",
   "private": true,
   "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
   "scripts": {
     "dev": "rspack serve -c rspack.config.ts",
     "build": "rm -rf dist && NODE_ENV=production rspack build -c rspack.config.ts",
     "type": "tsc -p tsconfig.json",
     "lint": "oxlint src rspack.config.ts",
     "format": "oxfmt --write .",
+    "ci": "npm run type && npm run lint && npm run test:unit && npm run build",
+    "test:unit": "node --test tests/unit.test.mjs",
+    "db:migrate": "wrangler d1 execute gemo-db --file=./migrations/0001_init.sql --local",
+    "db:migrate:remote": "wrangler d1 execute gemo-db --file=./migrations/0001_init.sql --remote",
     "test:tools": "node scripts/test-tools.mjs",
     "test:prompts": "node scripts/test-prompts.mjs",
     "test:policy": "node scripts/test-policy.mjs",

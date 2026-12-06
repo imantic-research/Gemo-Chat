@@ -70,6 +70,15 @@ import {
   ComposioError,
 } from './composio';
 import { resolveIntegrationStates } from './state';
+import { corsHeaders, parseAllowedOrigins, preflightResponse, resolveCorsOrigin } from './cors';
+import { callerIdentity, checkRateLimit, resolveRateLimit } from './rateLimit';
+import {
+  REQUEST_ID_HEADER,
+  WORKER_NAME,
+  apiSecurityHeaders,
+  logRequest,
+  requestIdFor,
+} from './observability';
 
 export interface Env {
   DB: D1Database;
@@ -93,6 +102,12 @@ export interface Env {
   BROWSER_RUN_API_TOKEN?: string;
   /** v1.48.5 — Feature-flag admin endpoints (/v1/admin/flags) guard token. */
   ADMIN_TOKEN?: string;
+  /** Comma-separated extra origins allowed to call /v1 (unset = same-origin). */
+  ALLOWED_ORIGINS?: string;
+  /** Burst cap per identity per 60s (default 30). */
+  RATE_LIMIT_PER_MINUTE?: string;
+  /** Reported by /version so a deploy can be identified without guesswork. */
+  GEMO_VERSION?: string;
 }
 
 /** Minimal structural type for the Workers AI binding (no external types dep) */
@@ -762,6 +777,27 @@ const handleChatCompletions = async (request: Request, env: Env, ctx: ExecutionC
     throw error;
   }
 
+  // v1.51.0 — per-user burst guard on top of the daily token quota (item 39).
+  // The IP guard already ran in the router; this one follows the real identity
+  // so a shared NAT cannot starve one user, and one user cannot flood alone.
+  const burst = checkRateLimit(
+    callerIdentity(request, user.uid),
+    resolveRateLimit(env.RATE_LIMIT_PER_MINUTE),
+  );
+  if (!burst.allowed) {
+    return json(
+      {
+        error: {
+          message: 'Too many requests — slow down and retry shortly.',
+          type: 'rate_limited',
+          code: 429,
+        },
+      },
+      429,
+      { 'Retry-After': String(burst.retryAfterSeconds) },
+    );
+  }
+
   let payload: {
     model?: string;
     stream?: boolean;
@@ -1117,22 +1153,13 @@ const handleBrowserRun = async (request: Request, env: Env): Promise<Response> =
 // Router
 // ---------------------------------------------------------------------------
 
-export default {
-  async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
+const handleRequest = async (
+  request: Request,
+  env: Env,
+  ctx: ExecutionContext,
+): Promise<Response> => {
     const url = new URL(request.url);
     const path = url.pathname;
-
-    if (request.method === 'OPTIONS') {
-      return new Response(null, {
-        status: 204,
-        headers: {
-          'Access-Control-Allow-Origin': '*',
-          'Access-Control-Allow-Methods': 'GET, POST, DELETE, OPTIONS',
-          'Access-Control-Allow-Headers': 'Authorization, Content-Type',
-          'Access-Control-Max-Age': '86400',
-        },
-      });
-    }
 
     try {
       // ---- Public models list (auth required: no metadata leaks) ----
@@ -1324,5 +1351,98 @@ export default {
     }
 
     return new Response('Not found', { status: 404 });
+};
+
+/**
+ * v1.51.0 — one exit point for every Worker response (items 38, 40, 96, 97):
+ * consistent CORS (allowlist, never `*`), the API hardening headers, the request
+ * id echoed to the client, `Cache-Control: no-store` on /v1/*, and exactly one
+ * structured access-log line per request.
+ */
+const finalizeResponse = (
+  response: Response,
+  origin: string | null,
+  requestId: string,
+  startedAt: number,
+  path: string,
+  method: string,
+): Response => {
+  const headers = new Headers(response.headers);
+  for (const [key, value] of Object.entries(apiSecurityHeaders())) headers.set(key, value);
+  for (const [key, value] of Object.entries(corsHeaders(origin))) headers.set(key, value);
+  headers.set(REQUEST_ID_HEADER, requestId);
+  if (path.startsWith('/v1/')) headers.set('Cache-Control', 'no-store');
+  logRequest({
+    requestId,
+    route: path,
+    method,
+    status: response.status,
+    ms: Date.now() - startedAt,
+  });
+  return new Response(response.body, { status: response.status, headers });
+};
+
+export default {
+  async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
+    const startedAt = Date.now();
+    const requestId = requestIdFor(request);
+    const url = new URL(request.url);
+    const path = url.pathname;
+    const origin = resolveCorsOrigin(request, parseAllowedOrigins(env.ALLOWED_ORIGINS));
+
+    if (request.method === 'OPTIONS') {
+      return preflightResponse(origin);
+    }
+
+    // ---- Unauthenticated liveness + build identity (item 96) ----
+    if (path === '/healthz' || path === '/version') {
+      const body =
+        path === '/healthz'
+          ? { ok: true }
+          : { name: WORKER_NAME, version: env.GEMO_VERSION ?? 'dev', runtime: 'workers' };
+      return finalizeResponse(
+        json(body, 200),
+        origin,
+        requestId,
+        startedAt,
+        path,
+        request.method,
+      );
+    }
+
+    // ---- Edge burst guard, before any auth or D1 work (item 39) ----
+    if (path.startsWith('/v1/') && request.method !== 'GET') {
+      const burst = checkRateLimit(callerIdentity(request), resolveRateLimit(env.RATE_LIMIT_PER_MINUTE));
+      if (!burst.allowed) {
+        return finalizeResponse(
+          json(
+            {
+              error: {
+                message: 'Too many requests — slow down and retry shortly.',
+                type: 'rate_limited',
+                code: 429,
+              },
+            },
+            429,
+            { 'Retry-After': String(burst.retryAfterSeconds) },
+          ),
+          origin,
+          requestId,
+          startedAt,
+          path,
+          request.method,
+        );
+      }
+    }
+
+    let response: Response;
+    try {
+      response = await handleRequest(request, env, ctx);
+    } catch (error) {
+      // handleRequest already maps known errors; this is the last-resort net.
+      const message = error instanceof Error ? error.message : 'Internal error';
+      response = errorPayload(message, 'internal_error', 500);
+    }
+    return finalizeResponse(response, origin, requestId, startedAt, path, request.method);
   },
 };

@@ -34,7 +34,7 @@ export const anchoredFloatingStyle = (
   position: AnchoredPosition | null
 ): CSSProperties & { visibility: 'hidden' | 'visible' } =>
   ({
-    ...(position ?? {}),
+    ...position,
     visibility: position ? 'visible' : 'hidden',
   }) as CSSProperties & { visibility: 'hidden' | 'visible' }
 

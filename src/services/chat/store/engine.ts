@@ -672,7 +672,7 @@ const TASK_VERB_RE = new RegExp(
     // English task/creation/analysis cues
     '\\b(write|build|creat|made|make|design|generat|draft|code|implement|refactor|debug|fix|analyz|analyse|summar|translat|explain|report|plan|essay|article|table|diagram|chart|logo|website|app|document|presentation|research|compare|review|convert|calculate|script|function|component|landing|dashboard|slide)\\w*',
     // Arabic task cues（写/设计/分析/总结/解释/计划/报告/表/网站/编程/创建/做/解决方案）
-    '(اكتب|صمم|حلل|تحليل|لخص|تلخيص|اشرح|أشرح|خطه|خطة|خطط|تقرير|جدول|موقع|برمج|أنشئ|انشئ|انشئي|اعمل|سوي|حل\s|الحل|شرح|ملخص|رسم|مخطط|عرض|ملف|كود|برنامج|تطبيق)',
+    '(اكتب|صمم|حلل|تحليل|لخص|تلخيص|اشرح|أشرح|خطه|خطة|خطط|تقرير|جدول|موقع|برمج|أنشئ|انشئ|انشئي|اعمل|سوي|حل|الحل|شرح|ملخص|رسم|مخطط|عرض|ملف|كود|برنامج|تطبيق)',
     // Markup / code / link presence
     '(```|<\\/?[a-z][\\w-]*>|https?://|\\b(?:html|css|javascript|typescript|python|sql|svg|json|react|node)\\b)',
   ].join('|'),

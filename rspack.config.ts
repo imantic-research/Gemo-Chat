@@ -124,6 +124,25 @@ export const createConfig = ({
           to: 'appicon-192.png',
           toType: 'file',
         },
+        {
+          from: path.resolve(root, 'src/assets/appicon-512.png'),
+          to: 'appicon-512.png',
+          toType: 'file',
+        },
+        // v1.51.0: PWA manifest — the 192/512 icons used to be copied with no
+        // manifest referencing them, so install/splash never worked (item 19).
+        {
+          from: path.resolve(root, 'public/manifest.webmanifest'),
+          to: 'manifest.webmanifest',
+          toType: 'file',
+        },
+        // v1.51.0: Workers Static Assets reads `_headers` from the assets root —
+        // this is where the SPA gets its CSP and hardening headers (item 40).
+        {
+          from: path.resolve(root, 'public/_headers'),
+          to: '_headers',
+          toType: 'file',
+        },
         // v9.7.1 3D Viewer 解码器（Draco 网格压缩 + KTX2/Basis 纹理转码）：
         // three.js 的 DRACOLoader / KTX2Loader 按固定文件名从这些目录按需加载 wasm。
         {
@@ -139,6 +158,29 @@ export const createConfig = ({
       ],
     }),
   ],
+  optimization: {
+    // v1.51.0 (items 50): keep the async graph from exploding into 100+ tiny
+    // chunks. Groups only ASYNC chunks — the initial `main` entry stays whole so
+    // HtmlRspackPlugin's `chunks: ['main']` keeps injecting it (an initial vendor
+    // split would silently drop React from the HTML).
+    splitChunks: {
+      chunks: 'async',
+      minSize: 40_000,
+      minChunks: 1,
+      maxAsyncRequests: 40,
+      cacheGroups: {
+        three: { test: /[\\/]node_modules[\\/]three[\\/]/, name: 'three', priority: 30 },
+        mermaid: { test: /[\\/]node_modules[\\/]mermaid[\\/]/, name: 'mermaid', priority: 30 },
+        katex: { test: /[\\/]node_modules[\\/]katex[\\/]/, name: 'katex', priority: 30 },
+        vendor: {
+          test: /[\\/]node_modules[\\/]/,
+          name: 'vendor',
+          priority: 10,
+          reuseExistingChunk: true,
+        },
+      },
+    },
+  },
   performance: { hints: false },
   devServer: { port: 8090, ...devServer },
 })
