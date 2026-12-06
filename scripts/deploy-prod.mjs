@@ -80,7 +80,10 @@ try {
       console.warn('migration step failed — continuing, the Worker creates its tables on first use')
     }
   }
-  const args = ['wrangler', 'deploy', '--config', prodConfig]
+  // /version reports the build identity: read it from package.json so a deploy
+  // can never claim the wrong version.
+  const version = JSON.parse(readFileSync(resolve(root, 'package.json'), 'utf8')).version
+  const args = ['wrangler', 'deploy', '--config', prodConfig, '--var', `GEMO_VERSION:${version}`]
   if (dryRun) args.push('--dry-run', '--outdir', '/tmp/gemo-prod-out')
   execFileSync('npx', args, { stdio: 'inherit', cwd: root, env: process.env })
 } finally {

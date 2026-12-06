@@ -15,7 +15,9 @@
     // Client-side routes resolve to the SPA shell (the Worker has the same
     // fallback for platforms that route everything through it).
     "not_found_handling": "single-page-application",
-    "run_worker_first": ["/v1/*"]
+    // /healthz and /version are Worker routes: without them here the platform
+    // would answer with the SPA shell before the Worker ever runs.
+    "run_worker_first": ["/v1/*", "/healthz", "/version"]
   },
   // v1.52.1 — Workers AI is OPTIONAL: the Worker activates the binding when it is
   // present (Gemo Lite + built-in image generation) and answers an honest 503 when

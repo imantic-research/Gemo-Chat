@@ -18,6 +18,10 @@
 - `.nvmrc` و`engines.node` إلى **22**: خط نشر المشروع يشغّل `npx wrangler` الذي يرفض Node < 22.12.
 - CSP: سماح `https://static.cloudflareinsights.com` لأن منصة الاستضافة تحقن سكربت التحليلات في صفحة الـ SPA (كان يُحجب ويطبع خطأ في الـ console).
 
+## نشر الإنتاج على حساب المالك (workers.dev)
+- `npm run deploy` يبني الـ SPA ثم `scripts/deploy-prod.mjs` يشتق إعدادًا مؤقتًا يضيف `"ai": { "binding": "AI" }` (لأن `wrangler.jsonc` يبقى بلا AI كي يقبله Freebuff Sites)، يطبّق migration ثم ينشر. يمرّر `GEMO_VERSION` من `package.json` فـ`/version` يعرض النسخة الحقيقية لا `dev`.
+- **إصلاح بعد أول نشر:** `/healthz` و`/version` كانا يرجعان هيكل الـ SPA (200 HTML) لأن Workers يخدم الأصول قبل الـ Worker و`run_worker_first` كان محدودًا بـ`/v1/*` — أضفناهما إلى `run_worker_first`.
+
 ## النشر المتحقق منه
 - نشر **preview** لمشروع مستقل (لم نلمس موقع محادثة أخرى): `https://gemo-chat-w0nps2-preview.freebuff.site` — مفاتيح Firebase العامة، وMIMO_BASE_URL، وDAILY_TOKEN_LIMIT كمتغيرات، وقاعدة D1 باسم `DB`.
 - تم التحقق: الصفحة 200، الأصول المهشّرة 200 بـ`immutable`، `sw.js` و`manifest` 200، مسار عميل عميق 200، `/healthz` و`/version` 200، `/v1/models` 401 بدون توكن، preflight لأصل أجنبي 403، والـ CSP في الـ console نظيفة بعد السماح بسكربت التحليلات.
