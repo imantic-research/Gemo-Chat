@@ -100,6 +100,8 @@ export const ArtifactsPanel = () => {
   const srcDocRef = useRef('')
 
   const code = useMemo(() => (artifact ? currentArtifactCode(artifact) : ''), [artifact])
+  // v1.54.0（用户规格 · 参考图「白色预览面」）：文件名单一来源 = artifact.entry
+  const fileName = artifact?.entry.split('/').pop() || t('artifactPanelTitle')
   const dirty = artifact?.draft !== null && artifact !== null
 
   // 切换 artifact / 版本 / 刷新时重新进入加载态。v1.40.0：draft 不再进依赖 ——
@@ -261,7 +263,11 @@ export const ArtifactsPanel = () => {
         />
       ) : null}
       <div className={styles.header}>
-        {/* v9.5 极简头（用户要求）：一行 —— 标签 + 右侧动作图标，无文件名 / 无版本链 /无视口切换 */}
+        {/* v1.54.0（用户规格 · 参考图）：文件名回到头部（左），作为预览面的标题；
+            右侧动作不变。旧极简头没有名字，同一面板里分不清在看哪个文件。 */}
+        <div className={styles.fileLine} title={artifact.entry}>
+          <span className={styles.fileName}>{fileName}</span>
+        </div>
         <div className={styles.titleRow}>
           <div className={styles.tabs} role="tablist" aria-label={t('artifactPanelTitle')}>
             <button type="button" role="tab" aria-selected={tab === 'preview'} className={styles.tab} onClick={() => setTab('preview')}>
@@ -278,6 +284,15 @@ export const ArtifactsPanel = () => {
             </button>
           </div>
           <div className={styles.actions}>
+            {/* v1.54.0：代码开关（参考图右侧 <> 图标）—— 预览 ⇄ 代码一键切换 */}
+            <IconButton
+              icon={<IconCodeOutline16 />}
+              tooltip={tab === 'code' ? t('artifactTabPreview') : t('artifactTabCode')}
+              tooltipPlacement="bottom"
+              aria-label={tab === 'code' ? t('artifactTabPreview') : t('artifactTabCode')}
+              aria-pressed={tab === 'code'}
+              onClick={() => setTab(tab === 'code' ? 'preview' : 'code')}
+            />
             {artifact.kind === 'html' ? (
               <IconButton icon={<Printer size={15} strokeWidth={1.8} />} tooltip={t('artifactPrintPdf')} tooltipPlacement="bottom" aria-label={t('artifactPrintPdf')} onClick={printFrame} />
             ) : null}

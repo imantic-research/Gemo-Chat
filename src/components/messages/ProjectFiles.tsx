@@ -2,6 +2,8 @@ import { useTranslate } from '../../i18n/index.js'
 import clsx from 'clsx'
 import { memo, useEffect, useState } from 'react'
 import { IconDownloadOutline16, IconEyeOutline16, IconPlayMediaOutline16 } from '../base/icons.js'
+// v1.54.0（参考图 «Open»）：文件卡右侧主动作
+import { ChevronRight } from 'lucide-react'
 import { Tooltip } from '../base/Tooltip.js'
 import type { DeliveryFile } from '../../services/chat/fileDelivery.js'
 import { downloadFile, formatBytes } from '../../services/chat/fileDelivery.js'
@@ -57,9 +59,11 @@ const FileRow = ({ file, index, sessionId }: { file: DeliveryFile; index: number
           在本会话工作区里被后续编辑过（apply_patch / edit_file / write_file），
           画布/预览显示磁盘上的最新版，而不是这条历史消息交付时刻的旧快照
           （「点开预览还是旧内容」的直接来源）。工作区读不到时回落交付内容。 */}
+      {/* v1.54.0（参考图）：Open 是卡片的主动作 —— 常显、文字按钮；
+          打开逻辑逐字保留（先读工作区最新内容，再回落交付快照）。 */}
       <button
         type="button"
-        className={styles.fileAction}
+        className={styles.openButton}
         aria-label={t('deliveryPreview')}
         title={t('deliveryPreview')}
         onClick={() => {
@@ -87,7 +91,8 @@ const FileRow = ({ file, index, sessionId }: { file: DeliveryFile; index: number
           })()
         }}
       >
-        <IconEyeOutline16 />
+        Open
+        <ChevronRight size={13} strokeWidth={2} aria-hidden />
       </button>
       <button
         type="button"

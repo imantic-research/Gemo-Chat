@@ -10,12 +10,14 @@
 .palette {
   position: fixed;
   z-index: 80;
-  width: 320px;
+  /* v1.54.0（用户规格 · 参考图 ChatGPT 的 + 菜单）：300px、16px 圆角、6px 内距 ——
+     行距更紧，图标缩为 18px 无底盒，名称与灰色说明同行。 */
+  width: 300px;
   max-width: calc(100vw - 24px);
   box-sizing: border-box;
-  padding: 6px;
+  padding: 7px;
   border: 1px solid var(--dsw-alias-border-l2);
-  border-radius: 17px;
+  border-radius: 16px;
   /* v1.22.3：实色底 —— 不再透出背后的文字（模糊/半透明已按用户命令移除） */
   background: var(--dsw-alias-bg-elevated, #fff);
   box-shadow:
@@ -74,9 +76,9 @@
   gap: 11px;
   width: 100%;
   box-sizing: border-box;
-  padding: 8px 9px;
+  padding: 8px 10px;
   border: none;
-  border-radius: 12px;
+  border-radius: 10px;
   background: none;
   font: inherit;
   text-align: start;
@@ -121,75 +123,54 @@
   outline-offset: -2px;
 }
 
-/* 图标盒：42px 圆角方 + 工具品牌色图标（每工具独立浅底，深色主题单独适配） */
+/* v1.54.0（用户规格 · 参考图）：图标不再坐在彩色方盒里 ——
+ * 裸 18px 品牌色图标 + 同行文字（名称加粗、说明灰色紧随其后）。
+ * 46 → 18px 后行高降到 36px 上下，八行不再占满屏。 */
 .toolIcon {
   display: flex;
   align-items: center;
   justify-content: center;
   flex: none;
-  width: 42px;
-  height: 42px;
-  border-radius: 12px;
+  width: 18px;
+  height: 18px;
+  background: none;
   transition: transform 0.16s var(--ds-ease-out, ease-out);
+}
+
+.toolIcon svg {
+  width: 17px;
+  height: 17px;
 }
 
 .toolRow:hover .toolIcon,
 .toolRowActive .toolIcon {
-  transform: scale(1.05);
+  transform: scale(1.08);
 }
 
-.ti_image {
-  background: #e9e7ff;
-}
-.ti_gif {
-  background: #fce8f2;
-}
-.ti_deepresearch {
-  background: #e2f2ff;
-}
-.ti_3d {
-  background: #d8f5ef;
-}
-.ti_plugins {
-  background: #e2f5ea;
-}
-/* v1.22.1：+ 菜单的 Upload 行（琥珀橙 —— 附件通道的品牌色） */
+/* 参考图为纯图标无底色 —— 保留空类名以避免组件引用落空 */
+.ti_image,
+.ti_gif,
+.ti_deepresearch,
+.ti_3d,
+.ti_plugins,
 .ti_upload {
-  background: #ffe9db;
-}
-
-:global(body[data-ds-dark-theme]) .ti_image {
-  background: rgba(101, 88, 217, 0.24);
-}
-:global(body[data-ds-dark-theme]) .ti_gif {
-  background: rgba(214, 77, 145, 0.24);
-}
-:global(body[data-ds-dark-theme]) .ti_deepresearch {
-  background: rgba(39, 137, 213, 0.26);
-}
-:global(body[data-ds-dark-theme]) .ti_3d {
-  background: rgba(13, 148, 136, 0.26);
-}
-:global(body[data-ds-dark-theme]) .ti_plugins {
-  background: rgba(36, 150, 92, 0.26);
-}
-:global(body[data-ds-dark-theme]) .ti_upload {
-  background: rgba(194, 65, 12, 0.26);
+  background: none;
 }
 
 .toolText {
   display: flex;
   flex: 1;
-  flex-direction: column;
-  gap: 1px;
+  align-items: baseline;
+  gap: 7px;
   min-width: 0;
 }
 
 .toolName {
+  flex: none;
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
-  font-size: 13.5px;
+  font-size: 13px;
   line-height: 18px;
   font-weight: 600;
   color: var(--dsw-alias-label-primary);
@@ -199,9 +180,9 @@
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
-  font-size: 11.5px;
-  line-height: 15px;
-  color: var(--dsw-alias-label-caption);
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--dsw-alias-label-tertiary);
 }
 
 /* ---------- @plugin 浮层 ---------- */

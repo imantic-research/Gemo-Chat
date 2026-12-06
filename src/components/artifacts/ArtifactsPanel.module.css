@@ -37,6 +37,25 @@
   border-bottom: 1px solid var(--dsw-alias-border-l2);
 }
 
+/* v1.54.0（参考图）：预览面标题 —— 文件名一行，13.5px/600，右侧留白给动作区 */
+.fileLine {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  padding-inline: 2px;
+}
+
+.fileName {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 13.5px;
+  line-height: 20px;
+  font-weight: 600;
+  color: var(--dsw-alias-label-primary);
+}
+
 .titleRow {
   display: flex;
   align-items: center;
@@ -169,6 +188,8 @@
 
 /* ---------- 预览画布：居中容器 + 视口宽度约束 + 加载骨架 ---------- */
 
+/* v1.54.0（用户规格 · «白色预览面»）：内容区是一块白色纸面，四周留出
+ * 面板灰边 —— 与参考图里浮在浅灰底上的白卡同构；代码视图同样是白底黑字。 */
 .content {
   flex: 1;
   min-height: 0;
@@ -186,7 +207,8 @@
   flex: 1;
   min-height: 0;
   overflow: auto;
-  padding: 14px;
+  /* v1.54.0：10px 白边距 —— 白色纸面在灰底上浮起，与参考图一致 */
+  padding: 10px;
 }
 
 .canvas {
@@ -195,12 +217,13 @@
   flex: 1;
   width: 100%;
   min-height: 0;
-  border-radius: 12px;
+  border-radius: 10px;
   overflow: hidden;
   background: #ffffff;
   box-shadow:
     0 0 0 1px var(--dsw-alias-border-l2),
-    0 8px 28px rgba(15, 17, 26, 0.08);
+    0 2px 6px rgba(15, 17, 26, 0.05),
+    0 10px 30px rgba(15, 17, 26, 0.07);
   transition: width 0.28s var(--ds-ease-out, cubic-bezier(0.16, 1, 0.3, 1));
 }
 

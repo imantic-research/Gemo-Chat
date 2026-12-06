@@ -77,16 +77,22 @@
 .fileRow {
   display: flex;
   align-items: center;
-  gap: 11px;
-  padding: 6px;
-  border-radius: 10px;
+  gap: 12px;
+  box-sizing: border-box;
+  width: 100%;
+  padding: 10px 12px;
+  border-radius: 14px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  background: var(--dsw-specific-input-major);
   opacity: 0;
   animation: fileRowIn 0.34s var(--ds-ease-out, cubic-bezier(0.16, 1, 0.3, 1)) forwards;
-  transition: background-color 0.16s ease;
+  transition: background-color 0.16s ease, border-color 0.16s ease;
 }
 
+/* v1.54.0（参考图）：行即卡 —— hover 只提亮底色与描边，不整行变色块 */
 .fileRow:hover {
-  background: var(--dsw-alias-interactive-bg-hover-accent, rgba(38, 49, 72, 0.06));
+  background: var(--dsw-alias-interactive-bg-hover);
+  border-color: var(--dsw-alias-border-l3);
 }
 
 @keyframes fileRowIn {
@@ -101,15 +107,15 @@
   }
 }
 
-/* 42px 文件图标盒：中性细底（浅深主题各自适配），圆角与整卡同语言 */
+/* 36px 文件图标瓦：参考图的小方瓦（类型图标自带品牌色），中性细底衬托 */
 .fileIconBox {
   display: flex;
   align-items: center;
   justify-content: center;
   flex: none;
-  width: 42px;
-  height: 42px;
-  border-radius: 10px;
+  width: 36px;
+  height: 36px;
+  border-radius: 9px;
   background: var(--dsw-alias-interactive-bg-hover-accent, rgba(38, 49, 72, 0.06));
   overflow: hidden;
 }
@@ -131,8 +137,8 @@
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
-  font-size: 13px;
-  line-height: 18px;
+  font-size: 14.5px;
+  line-height: 20px;
   font-weight: 550;
   color: var(--dsw-alias-label-primary);
 }
@@ -146,12 +152,48 @@
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
-  font-size: 11px;
-  line-height: 15px;
-  color: var(--dsw-alias-label-caption, #8a8f99);
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--dsw-alias-label-tertiary, #8a8f99);
   font-variant-numeric: tabular-nums;
-  text-transform: uppercase;
-  letter-spacing: 0.02em;
+}
+
+/* v1.54.0（参考图 «Open»）：主动作常显 —— 不再是 hover 才浮现的图标；
+   品牌色轻底 + 细描边，与卡片同圆角语言。 */
+.openButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  flex: none;
+  height: 32px;
+  margin-inline-start: 2px;
+  padding: 0 12px;
+  border: 1px solid color-mix(in srgb, var(--dsw-alias-brand-primary) 22%, transparent);
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--dsw-alias-brand-primary) 7%, transparent);
+  color: var(--dsw-alias-brand-text, var(--dsw-alias-brand-primary));
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  outline: none;
+  transition: background-color 0.16s ease, border-color 0.16s ease;
+
+  &:hover {
+    background: color-mix(in srgb, var(--dsw-alias-brand-primary) 13%, transparent);
+    border-color: color-mix(in srgb, var(--dsw-alias-brand-primary) 34%, transparent);
+  }
+
+  &:focus-visible {
+    box-shadow: 0 0 0 2px var(--dsw-alias-brand-primary);
+  }
+
+  svg {
+    width: 13px;
+    height: 13px;
+  }
 }
 
 /* 行内操作：仅图标的安静按钮，Hover 显底 */
@@ -169,7 +211,7 @@
   color: var(--dsw-alias-label-tertiary, #8a8f99);
   cursor: pointer;
   outline: none;
-  opacity: 0;
+  opacity: 0.65;
   transition:
     background-color var(--ds-transition-duration) var(--ds-ease-in-out),
     color var(--ds-transition-duration) var(--ds-ease-in-out),

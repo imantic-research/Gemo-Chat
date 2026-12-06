@@ -208,6 +208,8 @@
   min-height: 0;
 }
 
+/* v1.54.0（用户规格 · 统一预览面）：与 ArtifactsPanel 同一语言 ——
+ * 灰底 + 10px 白边距 + 白色圆角纸面（旧网格底纹是与白卡无关的第三种风格）。 */
 .previewArea {
   position: relative;
   display: flex;
@@ -215,16 +217,20 @@
   min-height: 0;
   justify-content: center;
   overflow: auto;
-  background:
-    linear-gradient(var(--dsw-alias-border-l2) 1px, transparent 1px) 0 0 / 100% 14px,
-    linear-gradient(90deg, var(--dsw-alias-border-l2) 1px, transparent 1px) 0 0 / 14px 100%;
+  padding: 10px;
+  background: var(--dsw-alias-interactive-bg-hover);
 }
 
 .frame {
   width: 100%;
   height: 100%;
   border: none;
+  border-radius: 10px;
   background: #fff;
+  box-shadow:
+    0 0 0 1px var(--dsw-alias-border-l2),
+    0 2px 6px rgba(15, 17, 26, 0.05),
+    0 10px 30px rgba(15, 17, 26, 0.07);
 }
 
 /* v1.46.0（用户命令 «يختفي بي انميشين احترافي … ويظهر تصميم او صفحه»）：

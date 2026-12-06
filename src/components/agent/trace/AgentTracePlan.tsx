@@ -1,98 +1,75 @@
 "use client"
 
 /**
- * AgentTracePlan — خطة الـ Agent (shadcn/ui AI Elements على Trace · Plan +
- * Confirmation). v1.3.0 إعادة بناء من الصفر بأمر المستخدم — كل وظائف
- * PlanCard القديم محفوظة حرفياً:
- *  - الحالات: draft (بانتظار الموافقة) / running (شريط تقدّم حقيقي) / done /
- *    cancelled؛
- *  - draft = Confirmation رسمي خارج Trace (الموافقة طلب، ليست نشاطاً) مع
- *    Approve / Edit (textarea بترقيم يُحلَّل مثل القديم) / Cancel؛
- *  - تشغيل: الخطوات المنجزة تُطوى في سطر ملخص قابل للفتح (v1.0.2降噪)؛
- *  - كل خطوة: رقم + حالة + أدوات مقترحة (3 + overflow) + عدّاد إعادة المحاولة؛
- *  - الأزرار لا تجلس داخل أي Trigger أبداً (قاعدة shadcn الرسمية).
+ * AgentTracePlan — 执行计划卡（v1.54.0 设计重建，逻辑逐字保留）。
+ *
+ * 参考图（用户规格）：一张独立卡 —— 头行「Plan」+ 右侧「0 of 13 complete」
+ * 与折叠箭头，下面是带空心圆 / 对勾 / 叉的清单。旧版是 Trace 时间线的一段，
+ * 与工具行混排；现在它是自己的卡片，计划一眼可读，视觉与消息流分离。
+ *
+ * 逻辑（与 v1.3.0 完全一致，零行为改动）：
+ *  - draft：Confirmation 申请批准（Approve / Edit / Cancel），步骤全量预览；
+ *  - running：真实进度条 + 清单；已完成步骤默认折叠为摘要行（点击展开）；
+ *  - done / cancelled：折叠为一行摘要，用户点开可回看；
+ *  - 每步：状态图标 + 文本 + 建议工具（最多 3 个）+ 失败重试次数。
  */
 import { memo, useState } from 'react'
+import clsx from 'clsx'
 import { useTranslate } from '../../../i18n/index.js'
 import type { PlanStepPart } from '../../../services/agent/types.js'
 import { approvePlan, cancelPlan } from '../../../services/agent/plan.js'
-import { CircleCheckIcon, CircleXIcon, ClipboardListIcon } from 'lucide-react'
+import { ChevronDown, CircleCheckIcon, CircleXIcon, ClipboardListIcon } from 'lucide-react'
 
 import { Confirmation } from '@/components/ai-elements/confirmation.js'
-import { Diamond } from '@/components/ui/diamond.js'
 import { Button } from '@/components/ui/button.js'
-import {
-  Trace,
-  TraceCollapsible,
-  TraceCollapsibleContent,
-  TraceCollapsibleTrigger,
-  TraceDescription,
-  TraceIcon,
-  TraceLine,
-  TraceTitle,
-} from '@/components/ui/trace.js'
 import { toolDisplayLabel } from './shared.js'
+import styles from './AgentTracePlan.module.css'
 
-const PlanStepLine = ({
-  index,
+const StepRow = ({
   text,
   status,
   tools,
   retries,
-  since,
   t,
 }: {
-  index: number
   text: string
   status: 'pending' | 'active' | 'done' | 'failed'
   tools?: string[]
   retries?: number
-  /** ساعة الخطة الحقيقية (بداية كتلة الخطة) — Diamond 三色钟 */
-  since?: number
   t: ReturnType<typeof useTranslate>
 }) => (
-  <TraceLine
-    status={status === 'active' ? 'running' : status === 'failed' ? 'error' : status === 'pending' ? 'pending' : undefined}
+  <li
+    className={clsx(
+      styles.step,
+      status === 'done' && styles.stepDone,
+      status === 'failed' && styles.stepFailed
+    )}
   >
-    <TraceIcon>
+    <span className={styles.stepIcon} aria-hidden>
       {status === 'done' ? (
         <CircleCheckIcon />
       ) : status === 'active' ? (
-        <Diamond since={since} />
+        <span className={styles.spinner} />
       ) : status === 'failed' ? (
         <CircleXIcon />
       ) : (
-        <span className="tabular-nums opacity-70">{index + 1}</span>
+        <span className={styles.circle} />
       )}
-    </TraceIcon>
-    <TraceTitle className={status === 'done' ? 'text-muted-foreground/70' : undefined}>
-      {text}
-    </TraceTitle>
-    {/* 该步建议使用的工具 —— 人类可读标签，不露内部名（v9.7.0 语义逐字保留） */}
+    </span>
+    <span className={styles.stepText}>{text}</span>
     {tools && tools.length > 0 ? (
-      <span className="flex shrink-0 items-center gap-1">
+      <span className={styles.stepTools}>
         {tools.slice(0, 3).map((tool) => (
-          <code
-            key={tool}
-            className="rounded bg-muted px-1 py-px font-mono text-[10px] leading-4 text-muted-foreground"
-          >
+          <code key={tool} className={styles.toolTag}>
             {toolDisplayLabel(tool, t)}
           </code>
         ))}
-        {tools.length > 3 ? (
-          <span className="text-[10px] text-muted-foreground/70">+{tools.length - 3}</span>
-        ) : null}
       </span>
     ) : null}
-    {/* 失败重试标记（如实展示重试次数） */}
     {status === 'failed' && retries ? (
-      <TraceDescription>
-        <span className="text-destructive/80">
-          {t('planRetried', { count: String(retries) })}
-        </span>
-      </TraceDescription>
+      <span className={styles.retried}>{t('planRetried', { count: String(retries) })}</span>
     ) : null}
-  </TraceLine>
+  </li>
 )
 
 export const AgentTracePlan = memo(function AgentTracePlan({
@@ -101,14 +78,13 @@ export const AgentTracePlan = memo(function AgentTracePlan({
 }: {
   step: PlanStepPart
   sessionId: string
-  /** 兼容旧签名（新设计为块状不需要） */
+  /** 兼容旧签名（卡状设计不需要） */
   isLast?: boolean
 }) {
   const t = useTranslate()
   const [editing, setEditing] = useState(false)
   const [draft, setDraft] = useState('')
-  // 完成步骤自动折叠：运行中只保留「进行中 + 待办」展开；整单完成后折叠为摘要行。
-  // 点击摘要行可展开查看全部（长计划的降噪默认）。（v1.0.2 语义逐字保留）
+  // 完成步骤自动折叠：运行中只保留「进行中 + 待办」；整单完成后折叠为摘要行。
   const [expanded, setExpanded] = useState(false)
   const doneCount = step.items.filter((item) => item.status === 'done').length
   const progress = step.items.length > 0 ? Math.round((doneCount / step.items.length) * 100) : 0
@@ -117,11 +93,9 @@ export const AgentTracePlan = memo(function AgentTracePlan({
   const cancelled = step.state === 'cancelled'
   const draftState = step.state === 'draft'
   const live = running || draftState
-  // 官方开合语义 + 旧降噪策略的合体：draft/running 展开，done/cancelled 折叠；
-  // 用户一旦点过就以用户为准。
+  // 开合语义：draft/running 展开，done/cancelled 折叠；用户点过之后以用户为准。
   const [userOpen, setUserOpen] = useState<boolean | null>(null)
   const open = userOpen ?? live
-  // 折叠的已完成条数：运行中折叠 done；整单完成且未手动展开时折叠全部
   const collapsedDone = running && !expanded ? doneCount : finished && !expanded ? step.items.length : 0
   const visibleItems = expanded
     ? step.items
@@ -131,44 +105,70 @@ export const AgentTracePlan = memo(function AgentTracePlan({
         ? []
         : step.items
 
-  const headLine = (
-    <TraceLine status={running ? 'running' : draftState ? 'pending' : undefined}>
-      <TraceIcon>
-        {running ? (
-          <Diamond since={step.startedAt} />
-        ) : finished ? (
-          <CircleCheckIcon />
-        ) : cancelled ? (
-          <CircleXIcon />
-        ) : (
-          <ClipboardListIcon />
-        )}
-      </TraceIcon>
-      <TraceTitle>{t('planCardTitle')}</TraceTitle>
-      {/* draft：描述交给下方的 Confirmation 卡（不重复）；运行/完成显示真实进度 */}
-      {draftState ? null : running || finished ? (
-        <TraceDescription>
-          {t('planProgress', { done: String(doneCount), total: String(step.items.length) })}
-        </TraceDescription>
-      ) : (
-        <TraceDescription>{t('planCancelled')}</TraceDescription>
+  const head = (
+    <button
+      type="button"
+      className={styles.head}
+      aria-expanded={open}
+      onClick={() => setUserOpen(!open)}
+    >
+      <span className={styles.headIcon} aria-hidden>
+        <ClipboardListIcon />
+      </span>
+      <span className={styles.title}>{step.title || t('planCardTitle')}</span>
+      {draftState ? null : (
+        <span className={styles.count}>
+          {running || finished
+            ? t('planProgress', { done: String(doneCount), total: String(step.items.length) })
+            : cancelled
+              ? t('planCancelled')
+              : null}
+        </span>
       )}
-    </TraceLine>
+      <span className={clsx(styles.chevron, open && styles.chevronOpen)} aria-hidden>
+        <ChevronDown size={16} strokeWidth={1.8} />
+      </span>
+    </button>
+  )
+
+  const progressBar =
+    running || finished ? (
+      <div
+        className={styles.progressTrack}
+        role="progressbar"
+        aria-valuenow={progress}
+        aria-valuemin={0}
+        aria-valuemax={100}
+      >
+        <div
+          className={styles.progressFill}
+          style={{ width: `${finished ? 100 : progress}%` }}
+        />
+      </div>
+    ) : null
+
+  const list = (items: PlanStepPart['items']) => (
+    <ol className={styles.steps}>
+      {items.map((item, index) => (
+        <StepRow
+          key={index}
+          text={item.text}
+          status={item.status}
+          tools={item.tools}
+          retries={item.retries}
+          t={t}
+        />
+      ))}
+    </ol>
   )
 
   if (draftState) {
-    // الرسمي: طلب الموافقة بطاقة Confirmation خارج Trace — الأزرار ظاهرة دائماً
     return (
       <div className="flex flex-col gap-2">
-        <Trace>
-          {headLine}
-          {step.title ? (
-            <TraceLine className="opacity-70">
-              <TraceIcon />
-              <TraceTitle>{step.title}</TraceTitle>
-            </TraceLine>
-          ) : null}
-        </Trace>
+        <div className={styles.card}>
+          {head}
+          {open && step.items.length > 0 && !editing ? list(step.items) : null}
+        </div>
         {editing ? (
           <div className="flex flex-col gap-1.5 rounded-lg border border-border p-2.5">
             <textarea
@@ -180,11 +180,7 @@ export const AgentTracePlan = memo(function AgentTracePlan({
               spellCheck={false}
             />
             <div className="flex items-center gap-1.5">
-              <Button
-                size="sm"
-                variant="ghost"
-                onClick={() => setEditing(false)}
-              >
+              <Button size="sm" variant="ghost" onClick={() => setEditing(false)}>
                 {t('cancel')}
               </Button>
               <Button
@@ -228,100 +224,48 @@ export const AgentTracePlan = memo(function AgentTracePlan({
             }
           />
         )}
-        {/* 计划步骤预览（draft：全部步骤可见，编号 + 文本） */}
-        {step.items.length > 0 && !editing ? (
-          <Trace className="opacity-90">
-            {step.items.map((item, index) => (
-              <PlanStepLine
-                key={index}
-                index={index}
-                text={item.text}
-                status={item.status}
-                tools={item.tools}
-                retries={item.retries}
-                since={step.startedAt}
-                t={t}
-              />
-            ))}
-          </Trace>
-        ) : null}
       </div>
     )
   }
 
   return (
-    <Trace>
-      <TraceCollapsible open={open} onOpenChange={setUserOpen}>
-        <TraceCollapsibleTrigger>{headLine}</TraceCollapsibleTrigger>
-        <TraceCollapsibleContent keepMounted>
-          {/* 进度条：头行之下 —— 运行中流动，done 定格 100%（真实 aria 进度条保留） */}
-          {running || finished ? (
-            <div
-              className="mb-2 flex items-center gap-2"
-              role="progressbar"
-              aria-valuenow={progress}
-              aria-valuemin={0}
-              aria-valuemax={100}
-            >
-              <div className="h-1 flex-1 overflow-hidden rounded-full bg-muted">
-                <div
-                  className="h-full rounded-full bg-primary transition-[width] duration-500"
-                  style={{ width: `${finished ? 100 : progress}%` }}
-                />
-              </div>
-              <span className="w-8 shrink-0 text-right text-xs tabular-nums text-muted-foreground">
-                {progress}%
-              </span>
-            </div>
-          ) : null}
-          {step.title ? (
-            <div className="mb-1.5 truncate text-xs text-muted-foreground/80" title={step.title}>
-              {step.title}
-            </div>
-          ) : null}
-          {/* 折叠摘要行：N 项已完成 —— 点击展开全部步骤 */}
+    <div className={styles.card}>
+      {head}
+      {progressBar}
+      {open ? (
+        <>
           {collapsedDone > 0 ? (
             <button
               type="button"
-              className="mb-1 flex w-fit items-center gap-1.5 rounded-md px-1 py-0.5 text-xs text-muted-foreground transition-colors hover:text-foreground"
+              className={styles.summary}
               onClick={() => setExpanded(true)}
               aria-expanded={false}
             >
-              <CircleCheckIcon className="size-3 text-green-600 dark:text-green-400" />
-              {t('planCollapsedDone', { count: String(collapsedDone), total: String(step.items.length) })}
+              <CircleCheckIcon />
+              {t('planCollapsedDone', {
+                count: String(collapsedDone),
+                total: String(step.items.length),
+              })}
             </button>
           ) : null}
-          {visibleItems.length > 0 ? (
-            <Trace className="gap-1">
-              {visibleItems.map((item) => {
-                const index = step.items.indexOf(item)
-                return (
-                  <PlanStepLine
-                    key={index}
-                    index={index}
-                    text={item.text}
-                    status={item.status}
-                    tools={item.tools}
-                    retries={item.retries}
-                    since={step.startedAt}
-                    t={t}
-                  />
-                )
-              })}
-            </Trace>
-          ) : null}
-          {/* 展开状态下提供「收起」入口（与摘要行对位） */}
+          {visibleItems.length > 0 ? list(visibleItems) : null}
           {expanded && (running || finished) ? (
-            <button
-              type="button"
-              className="mt-1 w-fit text-xs text-muted-foreground transition-colors hover:text-foreground"
-              onClick={() => setExpanded(false)}
-            >
+            <button type="button" className={styles.summary} onClick={() => setExpanded(false)}>
               {t('planCollapseSteps')}
             </button>
           ) : null}
-        </TraceCollapsibleContent>
-      </TraceCollapsible>
-    </Trace>
+        </>
+      ) : (
+        <button
+          type="button"
+          className={styles.summary}
+          onClick={() => setUserOpen(true)}
+          aria-expanded={false}
+        >
+          <CircleCheckIcon />
+          {t('planProgress', { done: String(doneCount), total: String(step.items.length) })}
+        </button>
+      )}
+    </div>
   )
 })

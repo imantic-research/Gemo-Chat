@@ -4,6 +4,7 @@ import { useTranslate } from '../../i18n/index.js'
 import {
   IconBellOutline16,
   IconPanelLeftOutline16,
+  IconSearchOutline16,
   IconSelectListOutline16,
   IconUserOutline16,
   IconWaypoints,
@@ -36,6 +37,8 @@ import {
 import { showToast } from '../base/toastState.js'
 import { openNotifications, useNotifications } from '../../services/notifications/store.js'
 import { closeMobileSider, useMobileSider } from './mobileSiderState.js'
+// v1.54.0（用户规格 · 参考图 ChatGPT 侧栏）：顶排搜索图标 → 命令面板
+import { togglePalette } from '../palette/paletteState.js'
 import { SessionItem } from './SessionItem.js'
 import styles from './Sider.module.css'
 
@@ -101,6 +104,9 @@ export const Sider = ({ mobile = false }: { mobile?: boolean }) => {
   const [now, setNow] = useState(Date.now)
   // v9.0：统一会话列表 —— 不再按模式过滤，chat/agent/auto 混排
   const groups = useMemo(() => groupSessions(sessions, now, t), [sessions, now, t])
+  // v1.54.0（用户规格）：参考图是「Recents」一段平铺 —— 分组顺序保留，分组标题
+  // 合并为一个 Recents 头（ChatGPT 侧栏同款），不再逐组插日期标题。
+  const recentSessions = useMemo(() => groups.flatMap((group) => group.sessions), [groups])
   const [deleting, setDeleting] = useState<SessionSummary | null>(null)
   const [deletePending, setDeletePending] = useState(false)
   // 批量选择模式：勾选 → 全选 → 批量删除（2026 批量管理）
@@ -161,6 +167,17 @@ export const Sider = ({ mobile = false }: { mobile?: boolean }) => {
           <span className={styles.appName}>{t('appName')}</span>
         </div>
         <div className={styles.topActions}>
+          {/* v1.54.0（用户规格）：搜索图标（参考图顶排第一枚）—— 打开命令面板 */}
+          <IconButton
+            size="m"
+            icon={<IconSearchOutline16 />}
+            tooltip={t('siderSearch')}
+            tooltipPlacement="bottom"
+            onClick={() => {
+              togglePalette()
+              closeMobileSider()
+            }}
+          />
           {/* 批量选择入口：点一次进入勾选模式，再点退出 */}
           <IconButton
             size="m"
@@ -216,22 +233,20 @@ export const Sider = ({ mobile = false }: { mobile?: boolean }) => {
             <div className={styles.listScroll}>
               <div className={styles.list}>
                 {storeReady ? (
-                  groups.map((group) => (
-                    <div key={group.key} className={styles.section}>
-                      <div className={styles.sectionHeader}>{group.label}</div>
-                      {group.sessions.map((session) => (
-                        <SessionItem
-                          key={session.id}
-                          session={session}
-                          active={session.id === activeId}
-                          selecting={selecting}
-                          selected={selected.has(session.id)}
-                          onToggleSelect={toggleSelect}
-                          onDelete={() => setDeleting(session)}
-                        />
-                      ))}
-                    </div>
-                  ))
+                  <div className={styles.section}>
+                    <div className={styles.sectionHeader}>{t('siderRecents')}</div>
+                    {recentSessions.map((session) => (
+                      <SessionItem
+                        key={session.id}
+                        session={session}
+                        active={session.id === activeId}
+                        selecting={selecting}
+                        selected={selected.has(session.id)}
+                        onToggleSelect={toggleSelect}
+                        onDelete={() => setDeleting(session)}
+                      />
+                    ))}
+                  </div>
                 ) : (
                   <SkeletonSessionList rows={4} />
                 )}

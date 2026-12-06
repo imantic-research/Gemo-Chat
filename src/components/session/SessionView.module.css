@@ -71,28 +71,11 @@
   background: transparent;
 }
 
-/* 上方渐变幕布：滚动内容靠近输入卡片时柔和淡入（视觉衔接，不拦截点击）
- * v1.50.0（用户截图 «تكتمل الوان background … مع صفحه كامله» 根修）：旧幕布
- * 28px 内直接落到 100% 纯 bg-base —— 在 accent 洗色上是一条横贯全宽的「黑带」
- * （洗色在这里被一刀切断）。现在：56px 缓出（5 段），终点混入 6% 品牌 accent
- * —— 幕布与洗色同属一个色彩系统，带子消失、洗色与整页连成一体。 */
-.inputContainer::before {
-  content: '';
-  position: absolute;
-  top: -56px;
-  left: 0;
-  right: 0;
-  height: 56px;
-  background: linear-gradient(
-    to bottom,
-    transparent,
-    color-mix(in srgb, var(--dsw-alias-bg-base) 26%, transparent) 26%,
-    color-mix(in srgb, var(--dsw-alias-bg-base) 52%, transparent) 52%,
-    color-mix(in srgb, var(--dsw-alias-bg-base) 78%, transparent) 78%,
-    color-mix(in srgb, color-mix(in srgb, var(--dsw-alias-bg-base) 94%, var(--dsw-alias-brand-primary)) 100%, transparent)
-  );
-  pointer-events: none;
-}
+/* v1.54.0（用户截图 «لما افعل Background تطلع سوده» 根修）：上方渐变幕布
+ * 整块删除。旧幕布是一段 56px 的实心矩形 —— 它不是遮罩而是画上去的色带：
+ * 平涂背景时它≈bg-base（看不见），一旦开启 Background（gradient/glow）就
+ * 变成浮在输入框上方、上缘笔直的深色方块（照片里的「黑箱」）。输入卡片本身
+ * 已是独立不透明浮卡，不需要任何幕布；背景因此从消息区到输入区连贯不断。 */
 
 .caveat {
   width: 100%;
