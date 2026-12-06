@@ -39,8 +39,11 @@ jobs:
       - name: Lint
         run: npm run lint
 
-      - name: Unit tests
+      - name: Unit + security tests
         run: npm run test:unit
+
+      - name: End-to-end pipeline (chat → stream → tool → answer)
+        run: npm run test:e2e
 
       - name: Production build
         run: npm run build

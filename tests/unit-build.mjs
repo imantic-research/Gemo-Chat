@@ -17,6 +17,7 @@ export const outDir = '/tmp/gemo-unit-tests'
 const sources = [
   'worker/src/cors.ts',
   'worker/src/rateLimit.ts',
+  'worker/src/observability.ts',
   'src/services/agent/jsonRepair.ts',
   'src/services/agent/tokenEstimate.ts',
 ]

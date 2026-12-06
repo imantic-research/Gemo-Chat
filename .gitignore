@@ -28,3 +28,4 @@ Thumbs.db
 # Test output / screenshots
 test-results/
 screenshots-out/
+/freebuff-sites-build/
