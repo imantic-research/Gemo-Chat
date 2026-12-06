@@ -1,0 +1,553 @@
+/* Animated Icon Library —— 状态图标动画与语义色调（主题变量驱动，暗色主题同样清晰） */
+
+.icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  line-height: 0;
+}
+.svg { width: 100%; height: 100%; overflow: visible; }
+
+/* 色调 */
+.tone_neutral { color: var(--dsw-alias-label-tertiary, #8a8f99); }
+.tone_progress { color: var(--dsw-alias-brand-primary, #3964fe); }
+.tone_success { color: var(--dsw-alias-state-success-primary, #22c55e); }
+.tone_warning { color: var(--dsw-static-amber-500, #f59e0b); }
+.tone_danger { color: var(--dsw-alias-state-error-primary, #ef5b5b); }
+.tone_waiting { color: var(--dsw-alias-brand-primary, #3964fe); }
+
+/* 描线（跟随色调） */
+.strokes, .strokesRect, .ring, .draw, .slash {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.strokesDim {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.4;
+  stroke-linecap: round;
+  opacity: 0.55;
+}
+.fills { fill: currentColor; }
+.strokesRect { stroke-width: 1.6; }
+.slash { opacity: 0.75; }
+
+/* 对勾绘制入场 */
+.draw {
+  stroke-dasharray: 12;
+  stroke-dashoffset: 12;
+  animation: iconDraw 0.5s ease-out 0.08s forwards;
+}
+@keyframes iconDraw { to { stroke-dashoffset: 0; } }
+
+/* 圆环脉冲（成功/警示） */
+.ring { animation: iconRingIn 0.4s ease-out both; transform-origin: 10px 10px; }
+@keyframes iconRingIn {
+  0% { transform: scale(0.55); opacity: 0; }
+  100% { transform: scale(1); opacity: 1; }
+}
+
+/* 告警点弹跳 */
+.alertDot {
+  fill: var(--dsw-alias-state-error-primary, #ef5b5b);
+  animation: iconBounceDot 0.9s ease-in-out infinite;
+}
+@keyframes iconBounceDot {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-1.6px); }
+}
+
+/* 低电量闪烁 */
+.batteryLow {
+  fill: currentColor;
+  animation: iconBlinkSoft 1.2s ease-in-out infinite;
+}
+@keyframes iconBlinkSoft {
+  0%, 100% { opacity: 0.35; }
+  50% { opacity: 1; }
+}
+
+/* 超时 / 资源耗尽：轻微晃动 */
+.wiggle { animation: iconWiggle 1.4s ease-in-out infinite; }
+@keyframes iconWiggle {
+  0%, 88%, 100% { transform: rotate(0); }
+  92% { transform: rotate(-9deg); }
+  96% { transform: rotate(8deg); }
+}
+
+/* 状态胶囊 */
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 9px 3px 7px;
+  border-radius: 999px;
+  font-size: 11px;
+  line-height: 1.2;
+  border: 1px solid transparent;
+  max-width: 100%;
+}
+/* 运行中指示：Particle Orbit —— 小粒子绕中心公转（v9.6.4，替换三点波浪） */
+.orbit {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 16px;
+  height: 16px;
+  vertical-align: -3px;
+}
+.orbitSvg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+/* 轨道环：极淡的视觉引导线 */
+.orbitPath {
+  fill: none;
+  stroke: var(--dsw-alias-brand-primary, #3964fe);
+  stroke-width: 0.7;
+  opacity: 0.2;
+}
+.orbitPathFaint {
+  fill: none;
+  stroke: var(--dsw-alias-brand-primary, #3964fe);
+  stroke-width: 0.6;
+  opacity: 0.1;
+}
+/* 中心核：呼吸脉动 */
+.orbitCore {
+  fill: var(--dsw-alias-brand-primary, #3964fe);
+  transform-box: view-box;
+  transform-origin: 8px 8px;
+  animation: orbitCorePulse 1.6s ease-in-out infinite;
+}
+@keyframes orbitCorePulse {
+  0%, 100% { opacity: 0.5; transform: scale(0.8); }
+  50% { opacity: 1; transform: scale(1); }
+}
+/* 内轨粒子组：顺时针快转 */
+.orbitG1 {
+  transform-box: view-box;
+  transform-origin: 8px 8px;
+  animation: orbitSpin 1.5s linear infinite;
+}
+/* 外轨粒子组：逆时针慢转 */
+.orbitG2 {
+  transform-box: view-box;
+  transform-origin: 8px 8px;
+  animation: orbitSpinRev 2.7s linear infinite;
+}
+@keyframes orbitSpin {
+  to { transform: rotate(360deg); }
+}
+@keyframes orbitSpinRev {
+  to { transform: rotate(-360deg); }
+}
+.orbitParticle {
+  fill: var(--dsw-alias-brand-primary, #3964fe);
+}
+.orbitParticleDim {
+  fill: var(--dsw-alias-brand-primary, #3964fe);
+  opacity: 0.45;
+}
+
+/* v1.0.7 Motion Full: reduce-motion kill gated by body.motion-reduced (appearance.ts) */
+:global(body.motion-reduced) .icon *,
+  :global(body.motion-reduced) .chip *,
+  :global(body.motion-reduced) .orbit *{ animation: none !important; }
+
+:global(body.motion-off) .orbit * {
+  animation: none !important;
+}
+
+/* ---------- Phase Icons：神经脉冲 / 雷达扫描 / 笔迹 / 清单 / 轨道 ---------- */
+
+.phMind1, .phMind2, .phMind3, .phPageLines path, .phPageLines {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.phMind1 { animation: phNeural 1.5s ease-in-out infinite; }
+.phMind2 { animation: phNeural 1.5s ease-in-out 0.22s infinite; }
+.phMind3 { animation: phNeural 1.5s ease-in-out 0.44s infinite; }
+@keyframes phNeural {
+  0%, 100% { opacity: 0.38; }
+  45% { opacity: 1; }
+}
+
+.phCore {
+  fill: currentColor;
+  animation: phCorePulse 1.6s ease-in-out infinite;
+  transform-origin: center;
+}
+@keyframes phCorePulse {
+  0%, 100% { opacity: 0.45; transform: scale(0.82); }
+  50% { opacity: 1; transform: scale(1.12); }
+}
+
+.phRing, .phScan, .phScanHandle {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+}
+.phRing { opacity: 0.85; }
+.phScan {
+  transform-origin: 9px 9px;
+  animation: phRadar 1.8s cubic-bezier(0.5, 0, 0.5, 1) infinite;
+}
+@keyframes phRadar {
+  0% { transform: rotate(0deg); opacity: 0.9; }
+  70% { opacity: 0.35; }
+  100% { transform: rotate(360deg); opacity: 0.9; }
+}
+
+.phPen, .phInk {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.phPen { animation: phFloat 2.4s ease-in-out infinite; transform-origin: center; }
+@keyframes phFloat {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-0.7px); }
+}
+.phInk {
+  stroke-dasharray: 3 2.4;
+  animation: phInkFlow 1.6s linear infinite;
+}
+@keyframes phInkFlow { to { stroke-dashoffset: -5.4; } }
+
+.phList1, .phList2, .phList3, .phTick {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.phList1 { animation: phNeural 1.6s ease-in-out infinite; }
+.phList2 { animation: phNeural 1.6s ease-in-out 0.24s infinite; }
+.phList3 { animation: phNeural 1.6s ease-in-out 0.48s infinite; }
+.phTick {
+  stroke-dasharray: 5.6;
+  stroke-dashoffset: 5.6;
+  animation: iconDraw 2.4s ease-out 0.5s infinite;
+}
+
+.phOrbitA, .phOrbitB {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+}
+.phOrbitA {
+  stroke-dasharray: 4 3.2;
+  transform-origin: 10px 10px;
+  animation: phSpin 2.8s linear infinite;
+}
+.phOrbitB {
+  stroke-dasharray: 2.6 2.4;
+  opacity: 0.62;
+  transform-origin: 10px 10px;
+  animation: phSpin 2s linear reverse infinite;
+}
+@keyframes phSpin { to { transform: rotate(360deg); } }
+
+.phPageLines { animation: phNeural 1.7s ease-in-out infinite; }
+
+/* ---------- v9.0 新增阶段：交付（包裹起飞）/ 连接（插头对接） ---------- */
+
+.phBox, .phBoxSeam, .phLift {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.phBox {
+  animation: phBoxLift 2.2s cubic-bezier(0.32, 0.72, 0.24, 1) infinite;
+}
+
+.phBoxSeam {
+  opacity: 0.7;
+  animation: phBoxLift 2.2s cubic-bezier(0.32, 0.72, 0.24, 1) infinite;
+}
+
+/* 上升轨迹：三道短线依次点亮（起飞感） */
+.phLift {
+  stroke-width: 1.2;
+  opacity: 0.5;
+  animation: phLiftBlink 1.8s ease-in-out infinite;
+}
+
+@keyframes phBoxLift {
+  0%, 100% {
+    transform: translateY(0.4px);
+  }
+
+  45% {
+    transform: translateY(-1px);
+  }
+}
+
+@keyframes phLiftBlink {
+  0%, 100% {
+    opacity: 0.25;
+  }
+
+  50% {
+    opacity: 0.85;
+  }
+}
+
+.phPlug {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 20;
+  animation: phPlugDraw 1.9s ease-in-out infinite;
+}
+
+/* 电流脉冲：接触点亮 */
+.phSpark {
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  animation: phSparkPulse 1.9s ease-in-out infinite;
+}
+
+@keyframes phPlugDraw {
+  0% {
+    stroke-dashoffset: 20;
+    opacity: 0.3;
+  }
+
+  40%, 70% {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+
+  100% {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+}
+
+@keyframes phSparkPulse {
+  0%, 35% {
+    opacity: 0;
+    transform: scaleX(0.4);
+  }
+
+  55%, 75% {
+    opacity: 1;
+    transform: scaleX(1);
+  }
+
+  100% {
+    opacity: 0;
+  }
+}
+
+/* v1.0.7 Motion Full: reduce-motion kill gated by body.motion-reduced (appearance.ts) */
+:global(body.motion-reduced) .phMind1,
+  :global(body.motion-reduced) .phMind2,
+  :global(body.motion-reduced) .phMind3,
+  :global(body.motion-reduced) .phCore,
+  :global(body.motion-reduced) .phScan,
+  :global(body.motion-reduced) .phPen,
+  :global(body.motion-reduced) .phInk,
+  :global(body.motion-reduced) .phList1,
+  :global(body.motion-reduced) .phList2,
+  :global(body.motion-reduced) .phList3,
+  :global(body.motion-reduced) .phTick,
+  :global(body.motion-reduced) .phOrbitA,
+  :global(body.motion-reduced) .phOrbitB,
+  :global(body.motion-reduced) .phPageLines,
+  :global(body.motion-reduced) .phBox,
+  :global(body.motion-reduced) .phBoxSeam,
+  :global(body.motion-reduced) .phLift,
+  :global(body.motion-reduced) .phPlug,
+  :global(body.motion-reduced) .phSpark{
+    animation: none !important;
+  }
+
+/* ---------- v9.5.1 Execution Stage Icons（06–13 · 轻量 CSS/SVG 动画） ---------- */
+
+/* 完成态：动画全部静止（只保留图形本身） */
+.stStill * {
+  animation: none !important;
+}
+
+.stRing {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.stStrokes {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.stCore {
+  fill: currentColor;
+  animation: st-core-pulse 1.6s ease-in-out infinite;
+}
+@keyframes st-core-pulse {
+  0%, 100% { opacity: 0.45; }
+  50% { opacity: 1; }
+}
+
+/* 06 发现弧：镜片内旋转扫描 */
+.stSweep {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  transform-origin: 9px 9px;
+  animation: st-sweep 2.2s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+}
+@keyframes st-sweep {
+  0% { transform: rotate(0deg); opacity: 0.5; }
+  50% { opacity: 1; }
+  100% { transform: rotate(360deg); opacity: 0.5; }
+}
+
+/* 07 盾牌扫描线：上下往返 */
+.stScanLine {
+  stroke: currentColor;
+  stroke-width: 1.3;
+  stroke-linecap: round;
+  animation: st-scanline 1.9s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+}
+@keyframes st-scanline {
+  0%, 100% { transform: translateY(-2.6px); opacity: 0.35; }
+  50% { transform: translateY(2.6px); opacity: 1; }
+}
+
+/* 08 终端光标：闪烁 */
+.stCursor {
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  animation: st-cursor 1s steps(1) infinite;
+}
+@keyframes st-cursor {
+  0%, 55% { opacity: 1; }
+  56%, 100% { opacity: 0; }
+}
+
+/* 09 瞳孔巡视 */
+.stPupil {
+  fill: currentColor;
+  animation: st-pupil 2.6s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+}
+@keyframes st-pupil {
+  0%, 100% { transform: translateX(-1.8px); }
+  50% { transform: translateX(1.8px); }
+}
+
+/* 10 靶心波纹扩散 */
+
+/* 11 扳手摆动修复 */
+.stWrench {
+  transform-origin: 10px 10px;
+  animation: st-wrench 1.6s cubic-bezier(0.34, 1.2, 0.5, 1) infinite;
+}
+@keyframes st-wrench {
+  0%, 100% { transform: rotate(-14deg); }
+  50% { transform: rotate(16deg); }
+}
+
+/* 12 对勾绘入（一次性） */
+.stDraw {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 14;
+  stroke-dashoffset: 14;
+  animation: st-draw 0.7s cubic-bezier(0.32, 0.72, 0.24, 1) 0.15s forwards;
+}
+@keyframes st-draw {
+  to { stroke-dashoffset: 0; }
+}
+
+/* 13 消息行依序点亮 */
+.stLine1,
+.stLine2 {
+  stroke: currentColor;
+  stroke-width: 1.4;
+  stroke-linecap: round;
+  animation: st-lines 1.8s ease-in-out infinite;
+}
+.stLine2 {
+  animation-delay: 0.25s;
+}
+@keyframes st-lines {
+  0%, 100% { opacity: 0.3; }
+  50% { opacity: 1; }
+}
+
+/* 10 Evaluation（v9.7.5 Lucide scan-face）：眼点脉冲 —— 几何保持 Lucide 原样 */
+.stFaceDot {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  animation: st-lines 1.8s ease-in-out infinite;
+}
+
+/* Motion off / reduced motion：全部静止 */
+:global(body.motion-off) .stCore,
+:global(body.motion-off) .stSweep,
+:global(body.motion-off) .stScanLine,
+:global(body.motion-off) .stCursor,
+:global(body.motion-off) .stPupil,
+:global(body.motion-off) .stWrench,
+:global(body.motion-off) .stDraw,
+:global(body.motion-off) .stLine1,
+:global(body.motion-off) .stLine2,
+:global(body.motion-off) .stFaceDot {
+  animation: none;
+}
+:global(body.motion-off) .stDraw {
+  stroke-dashoffset: 0;
+}
+
+/* v1.0.7 Motion Full: reduce-motion kill gated by body.motion-reduced (appearance.ts) */
+:global(body.motion-reduced) .stCore,
+  :global(body.motion-reduced) .stSweep,
+  :global(body.motion-reduced) .stScanLine,
+  :global(body.motion-reduced) .stCursor,
+  :global(body.motion-reduced) .stPupil,
+  :global(body.motion-reduced) .stWrench,
+  :global(body.motion-reduced) .stLine1,
+  :global(body.motion-reduced) .stLine2,
+  :global(body.motion-reduced) .stFaceDot{
+    animation: none;
+  }:global(body.motion-reduced) .stDraw{
+    animation: none;
+    stroke-dashoffset: 0;
+  }
+
