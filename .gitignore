@@ -35,3 +35,4 @@ screenshots-out/
 /.sites-secrets/
 /sites-deploy.json
 /artifacts/
+/.wrangler-prod.jsonc

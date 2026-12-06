@@ -71,7 +71,9 @@
     "test:v1240-governance": "node scripts/test-v1240-governance.mjs",
     "test:v1241-reliability": "node scripts/test-v1241-reliability.mjs",
     "test:v1250-autonomy": "node scripts/test-v1250-autonomy.mjs",
-    "test:v1260-media": "node scripts/test-v1260-media-quality.mjs"
+    "test:v1260-media": "node scripts/test-v1260-media-quality.mjs",
+    "deploy": "npm run build && node scripts/deploy-prod.mjs",
+    "deploy:dry": "node scripts/deploy-prod.mjs --dry-run"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",
