@@ -985,6 +985,8 @@ export const en = {
   filesPanelEmpty: 'No files yet — files the agent creates or edits appear here in real time.',
   filesPanelSiblingsHint: 'Web project detected — use "Open live project" on the delivery card to preview all files together.',
   filesPanelViewAll: 'View all files',
+  filesPanelRevisions: '{count} writes',
+  filesPanelLivingDoc: 'Living doc',
   sessionFilesButton: 'Files — live file tracking for this session',
   // ---------- v9.7.0 File Preview（真实内容预览弹窗） ----------
   filePreviewOpen: 'Preview file',
@@ -1125,6 +1127,10 @@ export const en = {
   researchPhaseSearching: 'Searching',
   researchPhaseReading: 'Reading',
   researchPhaseWriting: 'Writing report',
+  researchSourcesChip: '{count} sources',
+  researchVerifiedChip: '{count} corroborated',
+  researchConflictsChip: '{count} conflicts',
+  researchGapsChip: '{count} gaps',
   researchPhaseDone: 'Report ready',
   researchQueriesCount: '{count} queries',
   researchStagePlanning: 'Research Planning',
@@ -1713,6 +1719,14 @@ export const en = {
   approvalModeStandardDesc: 'Gemo asks before risky actions; writes stay inside the workspace',
   approvalModeFull: 'Full access',
   approvalModeFullDesc: 'Approval prompts are auto-approved; deny rules still apply',
+  // v1.53.0: سطح موافقات واحد — نفس الطابور في الجرس وفي صندوق الإرسال
+  approvalPolicyTitle: 'Permission level',
+  approvalsPendingTitle: 'Waiting for you',
+  approvalsPendingCount: '{count} pending',
+  approvalsPendingEmpty: 'Nothing is waiting. Risky tools ask here and in the bell — one queue.',
+  approvalsPendingToolFallback: 'tool',
+  approvalsApprove: 'Approve',
+  approvalsDeny: 'Deny',
 
   // ---------- v1.13.0 Project Row（v1.15.0 瘦身：只留短句，统计键已删） ----------
   projectRowLabel: 'Project',
@@ -1732,6 +1746,11 @@ export const en = {
   flowThoughtRoundsOne: '1 round',
 
   // ---------- v1.16.0 Four-layer memory / pinned anchors ----------
+  memoryFilterAll: 'All',
+  memorySearchEmpty: 'No memory matches "{query}".',
+  memorySearchClear: 'Clear search',
+  memoryCardMeta: '{source} · {layer} · used {count}×',
+  memoryStatsLine: '{pinned} pinned · {active} active',
   memoryLayerStats: '{working} working · {episodic} episodic · {semantic} facts · {procedural} methods',
   memoryLayerWorking: 'Working',
   memoryLayerEpisodic: 'Episodic',

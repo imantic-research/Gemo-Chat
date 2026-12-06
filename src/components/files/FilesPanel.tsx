@@ -7,7 +7,7 @@ import { PanelResizeHandle } from '../base/PanelResizeHandle.js'
 import { usePanelResize } from '../base/panelResize.js'
 import { useIsMobile } from '../../app/viewport.js'
 import { closeFilesPanel, useFilesPanel } from './filesPanelState.js'
-import { useFileTracker, type TrackedFile } from '../../services/agent/fileTracker.js'
+import { revisionCount, useFileTracker, type TrackedFile } from '../../services/agent/fileTracker.js'
 import { mergeWorkspaceListing } from '../../services/agent/fileTracker.js'
 // v1.1.0 修复：改用嵌套层（与 write_file / edit_file / read_project_file 同一真源）。
 // 旧扁平 list 不递归且 read 只认扁平名：嵌套路径写入的文件在 Files 面板要么
@@ -120,6 +120,10 @@ const FileRow = memo(function FileRow({ file, sessionId }: FileRowProps) {
           <span className={styles.fileMeta}>
             <span className={clsx(styles.opChip, styles[`op_${file.op}`])}>{t(OP_LABEL_KEY[file.op])}</span>
             {file.size !== undefined ? <span>{formatSize(file.size)}</span> : null}
+            {/* v1.53.0 الملف الحيّ: عدد الكتابات الحقيقية على هذا الملف */}
+            {!deleted && revisionCount(file) > 1 ? (
+              <span className={styles.revChip}>{t('filesPanelRevisions', { count: revisionCount(file) })}</span>
+            ) : null}
             <span>{formatTime(file.at)}</span>
           </span>
         </span>
@@ -205,6 +209,8 @@ export const FilesPanel = () => {
   const active = useMemo(() => tracked.filter((file) => file.op !== 'deleted'), [tracked])
   const totalBytes = active.reduce((sum, file) => sum + (file.size ?? 0), 0)
   const isWebProject = active.some((file) => /\.html?$/i.test(file.name))
+  // v1.53.0 Living document: ملف كُتب أكثر من مرة = مستند حيّ يتطور بين الجولات
+  const livingDocCount = active.filter((file) => revisionCount(file) > 1).length
 
   if (!sessionId) {
     return null
@@ -247,6 +253,11 @@ export const FilesPanel = () => {
             <span className={clsx(styles.liveChip, styles.livePulse)}>
               <span className={styles.liveDot} aria-hidden />
               {t('filesPanelLive')}
+            </span>
+          ) : null}
+          {livingDocCount > 0 ? (
+            <span className={styles.livingChip} title={t('filesPanelRevisions', { count: livingDocCount })}>
+              {t('filesPanelLivingDoc')}
             </span>
           ) : null}
         </div>

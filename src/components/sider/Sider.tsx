@@ -37,8 +37,6 @@ import { showToast } from '../base/toastState.js'
 import { openNotifications, useNotifications } from '../../services/notifications/store.js'
 import { closeMobileSider, useMobileSider } from './mobileSiderState.js'
 import { SessionItem } from './SessionItem.js'
-// v1.22.3（用户规格）：ChatGPT 同款模式选择器移居侧栏顶部（原 Composer 胶囊拆除）
-import { SiderModeMenu } from './SiderModeMenu.js'
 import styles from './Sider.module.css'
 
 /** v1.40.0（用户命令）：My Gemo 页面与导航整体移除 —— 主导航只剩 Skills Center
@@ -155,10 +153,12 @@ export const Sider = ({ mobile = false }: { mobile?: boolean }) => {
   return (
     <div className={clsx(styles.sider, mobile && styles.mobile)}>
       <div className={styles.top}>
-        {/* v1.22.3：ChatGPT 同款模式胶囊（Gemo Chat / Gemo Work ▾）—— 打开下拉选模式，
-            卡片下带真实目的地行（参考图 Scheduled/Sites 同语言） */}
+        {/* v1.53.0（أمر المستخدم «شات وأجنت في محادثة واحدة بلا اختيار مسبق» +
+            «في السلايدر تزيل تبع اختيار بين Work and Chat»）：حُذف مبدّل الوضع
+            نهائيًّا — المحرك واحد والقرار من نص الطلب (engineRouting). الشعار
+            وحده بقي، بنفس لغة الـ wordmark. */}
         <div className={styles.brand}>
-          <SiderModeMenu />
+          <span className={styles.appName}>{t('appName')}</span>
         </div>
         <div className={styles.topActions}>
           {/* 批量选择入口：点一次进入勾选模式，再点退出 */}

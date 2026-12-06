@@ -20,6 +20,8 @@ const sources = [
   'worker/src/observability.ts',
   'src/services/agent/jsonRepair.ts',
   'src/services/agent/tokenEstimate.ts',
+  // v1.53.0: one engine — the request decides chat vs agent (no mode toggle)
+  'src/services/chat/engineRouting.ts',
 ]
 
 let built = false

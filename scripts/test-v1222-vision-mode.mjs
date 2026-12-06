@@ -24,7 +24,7 @@
  * Run: node scripts/test-v1222-vision-mode.mjs
  */
 import { buildAndGet } from './unit-build.mjs'
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -236,11 +236,11 @@ const { classifyVisionProbeOutcome, VISION_PROBE_IMAGE, probeModelVision, cached
   // v1.22.3（用户命令）：模式入口迁居侧栏顶部（SiderModeMenu）—— 发送框不再承载模式控件
   ok(!chatInputSrc.includes('ModeSelector'), 'V6: composer no longer hosts the mode selector (moved to sidebar)')
 
-  const modeSrc = readFileSync(resolve(root, 'src/components/sider/SiderModeMenu.tsx'), 'utf8')
-  ok(modeSrc.includes('role="listbox"') && modeSrc.includes('aria-selected'), 'V6: listbox/option semantics')
-  ok(modeSrc.includes('onMouseEnter={() => setHighlight(index)}'), 'V6: hover only highlights (never commits)')
-  ok(modeSrc.includes('const commit ='), 'V6: explicit commit function (click / Enter only)')
-  ok(modeSrc.includes('checkDraw'), 'V6: checkmark draw animation present')
+  // v1.53.0: the Chat/Work pill is gone by user order — the request picks the engine.
+  ok(!existsSync(resolve(root, 'src/components/sider/SiderModeMenu.tsx')), 'V6: mode pill file removed (v1.53.0 unified engine)')
+  const engineSrc = readFileSync(resolve(root, 'src/services/chat/engineRouting.ts'), 'utf8')
+  ok(engineSrc.includes('classifyEngineIntent'), 'V6: deterministic request classifier present')
+  ok(!/modeSelectorLabel/.test(chatInputSrc), 'V6: composer has no mode control')
 
   // zh 保持纯中文（用户命令：zh 文件绝不掺阿拉伯语）
   const arabic = /[\u0600-\u06FF]/

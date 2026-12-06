@@ -750,6 +750,30 @@ const ResearchRow = ({
           {active ? `${block.searched}/${block.queries.length}` : `${block.sources}`}
         </span>
       </div>
+      {/* v1.53.0: تحقق Deep Research مرئي — المصادر وما تم تأكيده/تعارضه/نقصه،
+          من بيانات block الحقيقية فقط (لا أرقام مُختلقة). */}
+      {block.verification || (block.sourceMap?.length ?? 0) > 0 ? (
+        <div className={styles.researchChips}>
+          <span className={styles.researchChip}>
+            {t('researchSourcesChip', { count: block.sourceMap?.length ?? block.sources })}
+          </span>
+          {(block.verification?.corroborated.length ?? 0) > 0 ? (
+            <span className={clsx(styles.researchChip, styles.researchChipOk)}>
+              {t('researchVerifiedChip', { count: block.verification?.corroborated.length ?? 0 })}
+            </span>
+          ) : null}
+          {(block.verification?.conflicts.length ?? 0) > 0 ? (
+            <span className={clsx(styles.researchChip, styles.researchChipWarn)}>
+              {t('researchConflictsChip', { count: block.verification?.conflicts.length ?? 0 })}
+            </span>
+          ) : null}
+          {(block.verification?.gaps.length ?? 0) > 0 ? (
+            <span className={styles.researchChip}>
+              {t('researchGapsChip', { count: block.verification?.gaps.length ?? 0 })}
+            </span>
+          ) : null}
+        </div>
+      ) : null}
     </div>
   )
 }

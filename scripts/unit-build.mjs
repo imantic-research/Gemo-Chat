@@ -58,6 +58,8 @@ const build = async () => {
     'src/services/agent/verificationLayer.ts',
     // ---------- v1.19.0.1：Chat/Agent 活动呈现分离闸门（纯函数） ----------
     'src/services/chat/stageGate.ts',
+    // ---------- v1.53.0：محرك واحد — تصنيف الطلب (chat/agent) بلا زر وضع ----------
+    'src/services/chat/engineRouting.ts',
     // ---------- v1.22.0：排队发送 + Live Project 实时同步 ----------
     'src/services/chat/store/sendQueue.ts',
     // ---------- v1.22.0：i18n 插值回归（{count} 单括号契约） ----------

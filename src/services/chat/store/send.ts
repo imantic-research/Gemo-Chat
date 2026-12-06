@@ -204,7 +204,7 @@ export const hasResumableTask = (sessionId: string): boolean => hasResumableChec
  */
 export const sendMessage = (
   targetSessionId: string | null,
-  options?: { forceMode?: 'chat' | 'agent'; engine?: 'agent'; agentId?: string }
+  options?: { forceMode?: 'auto' | 'chat' | 'agent'; engine?: 'agent'; agentId?: string }
 ) => {
   if (get().importingHistory || !get().ready) {
     return false
@@ -302,7 +302,9 @@ export const sendMessage = (
       // v1.0.2：新会话默认 chat —— 模式只随按钮变（Smart Routing 已移除）；
       // 3D Work 等入口可强制 agent（options.forceMode）；欢迎页点亮的新对话按钮
       // （null 草稿里的 agent / plan）是用户看得见的手动状态，首条消息如实移植。
-      mode: options?.forceMode ?? (draftState.agent ? 'agent' : 'chat'),
+      // v1.53.0 محرك واحد: الجلسات الجديدة 'auto' — القرار لكل طلب من نصّه
+      // (engineRouting.classifyEngineIntent). لا يوجد زر وضع في الواجهة.
+      mode: options?.forceMode ?? (draftState.agent ? 'agent' : 'auto'),
       plan: draftState.plan || undefined,
       // v1.0.7：显式 agentId（专家机组启动）优先；Agent 开关的新会话一律记名队长 gemo ——
       // 旧实现 forceMode 下硬写 'gemo'，任何专家启动后跑的都是队长（机组选择形同虚设）

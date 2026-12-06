@@ -1,46 +1,157 @@
 /**
- * Engine Routing（v1.0.2 · 用户拍板：模式只随按钮变）。
+ * Engine Routing（v1.53.0 · «محرك واحد: القرار من الطلب»）。
  *
- * v9.0 的 Smart Routing（按文本打分自动切换 chat/agent）已整体移除 ——
- * 实测用户反馈：人在 Chat 模式发「帮我做个文件」会被静默拉进 Agent 管线，
- * 模式「自己变」违背预期。现在：
- * - Chat / Agent 完全由输入区的模式按钮决定（setSessionEngineMode 按钮落点）；
- * - 会话 mode = 'chat' → 每轮都是干净的单轮聊天；mode = 'agent' → 每轮都是完整智能体管线；
- * - 唯一的例外：用户手打显式指令 @agent（本轮强制智能体，只对这一条消息生效），
- *   这是用户自己的动作，不算「自动切换」；
- * - 历史遗留的 mode = 'auto'（旧版本持久化的会话）按 'chat' 处理，绝不猜测意图。
+ * تاريخ هذا الملف:
+ * - v9.0  استخدم Smart Routing (تنقيط نصي) لتبديل chat/agent → أُلغي لأن التبديل
+ *   كان صامتًا ويخالف توقّع المستخدم؛
+ * - v1.0.2 صار الوضع زرًّا صريحًا (Chat / Work) — المستخدم هو من يختار لكل جلسة؛
+ * - **v1.53.0 (هذه النسخة)** المستخدم أمر بتوحيد التجربتين في محادثة واحدة بلا
+ *   اختيار مسبق: «شات وأجنت في محادثة واحدة بلا اختيار مسبق — القرار من الطلب»,
+ *   وأمر بإزالة مبدّل Chat/Work من الشريط الجانبي. لذلك:
+ *
+ *   • لم يبقَ أي زر وضع في الواجهة؛
+ *   • كل جولة تُصنَّف من **نصّ الطلب نفسه** عبر classifyEngineIntent (حتمية،
+ *     regex متعددة اللغات en/ar/zh، بلا استدعاء موديل وبلا تكلفة)؛
+ *   • 'auto' هي القيمة الافتراضية المخزّنة للجلسات الجديدة؛
+ *   • الجلسات القديمة المثبّتة على 'agent' (مدخل 3D / مختبرات صريحة) تبقى agent،
+ *     والقديمة 'chat' تُصنَّف الآن مثل 'auto' (لا يوجد اختيار مسبق بعد اليوم)؛
+ *   • الأوامر الصريحة التي يكتبها المستخدم بنفسه (@agent / @tools / @3d) تبقى
+ *     override لجولة واحدة — فعل مستخدم صريح، وليس تخمينًا خفيًّا.
+ *
+ * عقد الواجهة: `resolveEngineForTurn` هو نقطة القرار الوحيدة التي يقرأها المحرك
+ * (stream.ts). أي تصنيف آخر (عرض، تتبّع، اختبارات) يقرأ classifyEngineIntent نفسها.
  */
 
 export type EngineChoice = 'chat' | 'agent'
 
-/** 引擎模式：按钮二态（chat / agent）；'auto' 仅作为旧数据的兼容值读入 */
+/** وضع الجلسة المخزّن: 'auto' = القرار لكل طلب (الافتراضي)؛ chat/agent للأوامر الصريحة */
 export type EngineMode = 'auto' | EngineChoice
 
-/** 显式指令：用户手打 @agent / @tools / @3d 时，本轮强制走智能体（用户显式动作） */
+/** الأمر الصريح بكتابة المستخدم: يفرض الوكيل لهذه الجولة فقط */
 const EXPLICIT_AGENT_COMMAND = /@(?:agent|tools?|3d)\b/i
 
-/** 会话轮引擎解析：按钮锁定 > 用户手打 @agent > 显式默认 Chat。
- * 绝不做文本意图猜测 —— 模式只随按钮变。 */
+/**
+ * إشارات «شغل حقيقي» بثلاث لغات (قرار التصنيف يعتمد على مجموع أوزان).
+ * كل نمط مُعلَّق بسبب وجوده حتى يبقى التصنيف قابلًا للمراجعة.
+ */
+const ACTION_VERB =
+  /\b(?:create|build|make|write|edit|modify|update|refactor|fix|implement|add|remove|delete|rename|move|convert|extract|generate|download|upload|install|run|execute|deploy|debug|analy[sz]e|summari[sz]e|translate|scrape|browse|open|fetch|inspect|review|scan|monitor|schedule|automate|publish|export|import|zip|unzip|parse|compile|optimi[sz]e|compare|find|search)\b/i
+
+const ACTION_VERB_AR =
+  /(?:^|[\s،,.!؟?])(?:اعمل|أعمل|انشئ|أنشئ|انشي|سوي|سوّي|عدّل|عدل|أصلح|اصلح|صلح|برمج|نفّذ|نفذ|شغّل|شغل|حمّل|حمل|نزّل|نزل|ثبّت|ثبت|أضف|اضف|احذف|امسح|انقل|حوّل|حول|استخرج|صدّر|صدر|ارفع|انشر|اختبر|افحص|حلّل|حلل|لخّص|لخص|ابحث|افتح|اقرأ|اقرا|اجلب|راجع|رتّب|رتب|قارن|خطّط|خطط|أنشئ|اكتب|احسب|دمج|قسّم|قسّم)/
+
+const ACTION_VERB_ZH =
+  /(?:帮我|请|给我)?(?:创建|新建|生成|修改|修复|重构|实现|添加|删除|重命名|移动|转换|提取|下载|上传|安装|运行|执行|部署|调试|分析|总结|翻译|抓取|打开|获取|检查|审查|扫描|监控|安排|自动化|发布|导出|导入|压缩|解压|解析|编译|优化|比较|查找|搜索)/
+
+const ACTION_OBJECT =
+  /\b(?:file|files|folder|directory|project|app|application|website|site|page|code|repo|repository|script|component|function|api|database|pdf|docx?|pptx?|xlsx?|csv|json|image|photo|video|zip|link|url|table|chart|report|deck|slides?)\b/i
+
+const ACTION_OBJECT_AR =
+  /(?:ملف|ملفات|مجلد|مشروع|تطبيق|موقع|صفحة|كود|ريبو|سكربت|مكوّن|دالة|واجهة|قاعدة\s*بيانات|جدول|تقرير|عرض|شرائح|صورة|فيديو|رابط|زيب|أكسل|وورد|بي\s*دي\s*إف)/
+
+const ACTION_OBJECT_ZH = /(?:文件|文件夹|项目|应用|网站|页面|代码|仓库|脚本|组件|函数|接口|数据库|表格|图表|报告|幻灯片|图片|视频|链接|压缩包)/
+
+/** الأدوات نفسها: ذكرها يعني أن الجولة تحتاج تنفيذًا لا شرحًا */
+const TOOL_INTENT =
+  /\b(?:deep\s*research|web\s*search|cite|citations?|sources?|references?|scrape|screenshot|browser|terminal|shell|git|commit|push|deploy|npm|pip|curl|api\s*call)\b/i
+
+const TOOL_INTENT_AR = /(?:بحث\s*عميق|مصادر|مراجع|اقتباس|سكرين\s*شوت|متصفح|تيرمنال|جيت|كوميت|ديبلوي|كورل)/
+
+/** شرح/تعريف: يرجّح المحادثة إلا إذا وُجدت إشارة تنفيذ */
+const EXPLAIN_INTENT =
+  /^(?:\s*(?:what|who|why|when|where|which|how|explain|define|describe|tell me about|ما|ماذا|لماذا|ليش|كيف|من هو|من هي|متى|أين|اين|هل|اشرح|فسّر|فسر|عرّف|وضّح)\b)/i
+
+/** لغة برمجية أو امتداد ملف داخل النص: طلب بناء/تعديل لا سؤال */
+const CODE_OR_PATH = /```|(?:^|\s)[\w./-]+\.(?:tsx?|jsx?|mjs|cjs|py|rs|go|java|kt|swift|php|rb|html?|css|scss|json|ya?ml|toml|sql|sh|md|txt|csv)\b/i
+
+const URL_IN_TEXT = /https?:\/\/[^\s]+/i
+
+const MAX_SCAN_CHARS = 4000
+
+export type EngineIntent = {
+  mode: EngineChoice
+  /** مجموع الأوزان (سالب = محادثة) */
+  score: number
+  /** أسباب القرار — تُبَثّ للتشخيص، لا تُعرض كأنها تفكير الموديل */
+  reasons: string[]
+}
+
+/**
+ * تصنيف حتمي للطلب: هل يحتاج يدًا تعمل (agent) أم جوابًا (chat)؟
+ * لا يستدعي أي شبكة ولا أي موديل — نفس المدخل يعطي نفس المخرج دائمًا.
+ */
+export const classifyEngineIntent = (text: string): EngineIntent => {
+  const raw = typeof text === 'string' ? text.slice(0, MAX_SCAN_CHARS) : ''
+  const trimmed = raw.trim()
+  const reasons: string[] = []
+  if (!trimmed) {
+    return { mode: 'chat', score: 0, reasons: ['empty'] }
+  }
+
+  let score = 0
+  const add = (weight: number, reason: string) => {
+    score += weight
+    reasons.push(`${reason}${weight > 0 ? '+' : ''}${weight}`)
+  }
+
+  if (CODE_OR_PATH.test(trimmed)) {
+    add(3, 'code-or-path')
+  }
+  if (ACTION_VERB.test(trimmed) || ACTION_VERB_AR.test(trimmed) || ACTION_VERB_ZH.test(trimmed)) {
+    add(2, 'action-verb')
+  }
+  if (
+    ACTION_OBJECT.test(trimmed) ||
+    ACTION_OBJECT_AR.test(trimmed) ||
+    ACTION_OBJECT_ZH.test(trimmed)
+  ) {
+    add(2, 'action-object')
+  }
+  if (TOOL_INTENT.test(trimmed) || TOOL_INTENT_AR.test(trimmed)) {
+    add(2, 'tool-intent')
+  }
+  if (URL_IN_TEXT.test(trimmed)) {
+    add(1, 'has-url')
+  }
+  if (EXPLAIN_INTENT.test(trimmed)) {
+    add(-2, 'explain-intent')
+  }
+  // طلب قصير جدًّا بلا إشارة تنفيذ: محادثة (لا نفتح خط أنابيب كامل لسؤال من كلمتين)
+  if (trimmed.length <= 12 && score < 3) {
+    return { mode: 'chat', score, reasons: [...reasons, 'too-short'] }
+  }
+  // «؟» وحدها مع شرح صريح = محادثة
+  if (/[?？]\s*$/.test(trimmed) && score <= 0) {
+    return { mode: 'chat', score, reasons: [...reasons, 'question'] }
+  }
+
+  const mode: EngineChoice = score >= 3 ? 'agent' : 'chat'
+  return { mode, score, reasons }
+}
+
+/**
+ * قرار الجولة الوحيد:
+ * 1. override صريح (مدخل 3D / deep research / @agent) يفوز؛
+ * 2. جلسة مثبّتة على agent (مدخلات صريحة قديمة) تبقى agent؛
+ * 3. غير ذلك: تصنيف نص الطلب — لا يوجد اختيار مسبق في الواجهة.
+ */
 export const resolveEngineForTurn = (
   sessionMode: 'chat' | 'agent' | 'auto' | undefined,
   override: EngineMode,
   text: string,
   _hints?: unknown
 ): EngineChoice => {
-  // 手动覆盖（@agent 指令注入的一次性覆盖）优先
   if (override === 'agent') {
     return 'agent'
   }
   if (override === 'chat') {
     return 'chat'
   }
-  // 会话锁定：Agent 按钮点亮 → 智能体管线；Chat / 旧 auto → 聊天管线
   if (sessionMode === 'agent') {
     return 'agent'
   }
-  // 用户手打显式 @agent / @tools / @3d：本轮强制智能体（下一条消息自动回到按钮状态）
   if (EXPLICIT_AGENT_COMMAND.test(text.trim())) {
     return 'agent'
   }
-  return 'chat'
+  return classifyEngineIntent(text).mode
 }

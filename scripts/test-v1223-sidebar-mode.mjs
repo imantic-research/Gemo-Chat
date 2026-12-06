@@ -47,8 +47,12 @@ const ok = (cond, label) => {
 // ---------- S1: 模式选择器迁居侧栏顶部 ----------
 {
   const siderSrc = read('src/components/sider/Sider.tsx')
-  ok(siderSrc.includes("import { SiderModeMenu } from './SiderModeMenu.js'"), 'S1: Sider imports SiderModeMenu')
-  ok(siderSrc.includes('<SiderModeMenu />'), 'S1: Sider renders the mode pill in the brand row (ChatGPT place)')
+  // v1.53.0（أمر المستخدم «شات وأجنت في محادثة واحدة بلا اختيار مسبق» + «في السلايدر
+  // تزيل تبع اختيار بين Work and Chat»）：مبدّل الوضع حُذف نهائيًّا — لم يبقَ سوى
+  // الشعار، والقرار من نص الطلب في engineRouting.
+  ok(!siderSrc.includes('SiderModeMenu'), 'S1: mode pill removed from the sidebar (v1.53.0)')
+  ok(!siderSrc.includes('modeSelectorLabel'), 'S1: no mode selector trigger remains')
+  ok(siderSrc.includes("styles.appName"), 'S1: brand wordmark stays in the brand row')
   // v1.40.0（用户命令）：My Gemo 页面与导航整体移除 —— 只保留 Skills Center 导航
   ok(siderSrc.includes("page === 'plugins'") && !siderSrc.includes("page === 'my-gemo'") && !siderSrc.includes('MyGemo'), 'S1: Skills Center nav present, My Gemo fully removed (v1.40.0)')
   ok(siderSrc.includes('IconWaypoints') && siderSrc.includes('PluginsNavIcon'), 'S1: Plugins keeps its Lucide Waypoints icon')

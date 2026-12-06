@@ -46,7 +46,7 @@ import { ensureSignedIn } from '../../services/auth/store.js'
 // v1.42.0（用户命令）：发送框内的 ModelSelector 已拆除 —— 会话头部右上角的
 // ModelSelectorTop 是唯一的模型选择器（Welcome 新对话页右上角也挂同一枚）。
 // components/settings/ModelSelector.tsx 保留在代码库中备用，仅不再挂载。
-// v1.22.3：模式选择器已迁居侧栏顶部（SiderModeMenu，ChatGPT 同款）——
+// v1.22.3：模式选择器已迁居侧栏顶部（mبدل الوضع المحذوف في v1.53.0，ChatGPT 同款）——
 // 用户命令「زيله من صندوق ارسال غير مكانه」：发送框不再承载模式入口。
 import { DragMask, useFileDrop } from './DragMask.js'
 import { showToast } from '../base/toastState.js'
@@ -55,7 +55,7 @@ import { THREE_D_TEMPLATES } from '../../services/chat/threeD.js'
 import { isZipName, probeZipSignature } from '../../services/agent/workspaceImport.js'
 import { DraftAttachments } from './DraftAttachments.js'
 import { useVoiceInput } from './useVoiceInput.js'
-// v1.22.3：模式提示音随模式入口一起迁往侧栏（SiderModeMenu）
+// v1.22.3：模式提示音随模式入口一起迁往侧栏（mبدل الوضع المحذوف في v1.53.0）
 import { VoiceButton } from './VoiceButton.js'
 import { Spectrum } from './Spectrum.js'
 // v1.48.0：Tool approvals（发送框内彩色盾形图标）+ 录音接管层（ChatGPT/Grok 同感）
@@ -601,7 +601,7 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
         <div ref={togglesRef} className={styles.toggles}>
           {/* v1.22.3（用户规格 Part 1）：+ 圆形按钮 → Tools Popover ——
               Upload + 四件套；上传仍走真实文件选择器（拖拽 / 粘贴同一管线）。
-              模式入口已迁居侧栏顶部（SiderModeMenu）—— 发送框只留发送要用的控件。 */}
+              模式入口已迁居侧栏顶部（mبدل الوضع المحذوف في v1.53.0）—— 发送框只留发送要用的控件。 */}
           <Tooltip content={t('plusToolsLabel')}>
             <button
               ref={plusButtonRef}
@@ -716,7 +716,7 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
 }
 
 /** v1.22.2：PlanGlyph / Hammer 图标已随 Plan / Agent 无框按钮一并移除（用户命令）——
- *  v1.22.3：模式入口迁居侧栏顶部（SiderModeMenu）；Plan 引擎行为不变，仅无入口。 */
+ *  v1.22.3：模式入口迁居侧栏顶部（mبدل الوضع المحذوف في v1.53.0）；Plan 引擎行为不变，仅无入口。 */
 
 /** v1.45.0（用户规格 «تقدر تعمل مثل صوره هذه هيك تضهر بي لون و دقيق»）：
  *  激活工具 Chip 从「纯图标药丸」升级为图标 + 工具名（ChatGPT/工作流同款彩色

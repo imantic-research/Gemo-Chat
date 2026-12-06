@@ -74,7 +74,9 @@ export const ReplyArea = memo(function ReplyArea({
   // «Continuing» نهائياً، ولا نص بطيء مضاف فوق العنوان بعد الآن (Part 8).
   const liveStatus = useAgentLiveStatus(sessionId, streaming, view.steps)
   // نمط العرض: جلسة وكيل = خط زمني كامل متصل؛ محادثة عادية = أسطر مدمجة (Part 1)
-  const variant: 'chat' | 'agent' = sessionMode === 'agent' ? 'agent' : 'chat'
+  // v1.53.0 (محرك واحد): الجلسة قد تكون 'auto' — القرار لكل طلب. النمط يتبع
+  // الجولة نفسها: أي خطوات تنفيذ حقيقية تعني عرض خط زمني، وإلا أسطر مدمجة.
+  const variant: 'chat' | 'agent' = sessionMode === 'agent' || view.steps.length > 0 ? 'agent' : 'chat'
   // 首帧阶段：请求已发出但还没有任何内容块 —— 全服务商通用骨架屏（سطر عادي بلا إطار）。
   // v1.21.0（Part 8）：البث النصي الخالص (لا بلوكات نشاط) يُبقي المؤشر الوحيد
   // الهادئ «Generating response…» فوق النص المتدفق — لا رسائل انتظار متكررة.

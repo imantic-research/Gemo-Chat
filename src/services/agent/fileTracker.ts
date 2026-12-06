@@ -25,7 +25,16 @@ export type TrackedFile = {
   size?: number
   /** 文件语言（来自 fileBlock.language；用于预览图标） */
   language?: string
+  /**
+   * v1.53.0 (Living document): آخر {MAX_REVISIONS} عملية كتابة على نفس الملف —
+   * الوقت والحجم فقط (لا نسخة من المحتوى: مصدر المحتوى هو OPFS/FileView).
+   * يجعل «الملف الحيّ» مرئيًا: كم مرة تغيّر ومتى آخر تعديل، دون أي حساب جديد.
+   */
+  revisions?: { at: number; size?: number }[]
 }
+
+/** سقف سجل التعديلات لكل ملف — ذاكرة صغيرة وثابتة مهما طال العمل */
+const MAX_REVISIONS = 20
 
 type FileTrackerState = {
   bySession: Record<string, TrackedFile[]>
@@ -38,12 +47,21 @@ export const useFileTracker = create<FileTrackerState>(() => ({
   liveTick: {},
 }))
 
-const upsert = (sessionId: string, file: TrackedFile) => {
+const upsert = (sessionId: string, file: TrackedFile, revision?: { at: number; size?: number }) => {
   useFileTracker.setState((state) => {
     const list = [...(state.bySession[sessionId] ?? [])]
     const index = list.findIndex((item) => item.name === file.name)
     if (index >= 0) {
-      list[index] = { ...list[index], ...file, name: file.name }
+      // v1.53.0: التعديلات تُلحق ولا تُستبدل (الملف الحيّ يحتفظ بتاريخه)
+      const revisions = revision
+        ? [...(list[index].revisions ?? []), revision].slice(-MAX_REVISIONS)
+        : list[index].revisions
+      list[index] = {
+        ...list[index],
+        ...file,
+        name: file.name,
+        ...(revisions ? { revisions } : {}),
+      }
     } else {
       list.push(file)
     }
@@ -66,15 +84,23 @@ export const recordFileWrite = (
     (item) => item.name === name && item.op !== 'deleted'
   )
   const op: FileTrackOp = existing ? 'modified' : 'created'
-  upsert(sessionId, {
-    name,
-    at: meta?.at ?? Date.now(),
-    op,
-    ...(meta?.size !== undefined ? { size: meta.size } : {}),
-    ...(meta?.language ? { language: meta.language } : {}),
-  })
+  const at = meta?.at ?? Date.now()
+  upsert(
+    sessionId,
+    {
+      name,
+      at,
+      op,
+      ...(meta?.size !== undefined ? { size: meta.size } : {}),
+      ...(meta?.language ? { language: meta.language } : {}),
+    },
+    { at, ...(meta?.size !== undefined && meta.size !== null ? { size: meta.size } : {}) }
+  )
   return op
 }
+
+/** v1.53.0: عدد مرات الكتابة لملف (الملف الحيّ) — للعرض فقط */
+export const revisionCount = (file: TrackedFile): number => file.revisions?.length ?? 0
 
 export const recordFileDelete = (sessionId: string, name: string) => {
   upsert(sessionId, { name, at: Date.now(), op: 'deleted' })

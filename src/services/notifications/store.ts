@@ -222,6 +222,16 @@ export const requestToolApproval = (
   return promise
 }
 
+/**
+ * v1.53.0 (توحيد Tool approval): الطابور الواحد لكل الموافقات المعلّقة.
+ * قبل هذا الإصدار كان للموافقات سطحان منفصلان (جرس الإشعارات + منتقي
+ * الصلاحيات في صندوق الإرسال) وكلاهما يقرأ حالته بنفسه. الآن هذا المُصدَّر
+ * هو القراءة الوحيدة: الجرس وقائمة "قيد الموافقة" في صندوق الإرسال يعرضان
+ * نفس العناصر من نفس المخزن، والقرار يمرّ عبر resolveApproval نفسها.
+ */
+export const pendingApprovals = (): AppNotification[] =>
+  getState().items.filter((entry) => entry.type === 'approval' && entry.approval)
+
 /** 处理审批：通知批准 / 拒绝，并触发原 Promise */
 export const resolveApproval = (id: string, approved: boolean) => {
   const item = getState().items.find((entry) => entry.id === id)

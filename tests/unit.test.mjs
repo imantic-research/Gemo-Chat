@@ -103,3 +103,34 @@ test('tokenEstimate: grows with text and is denser for CJK', () => {
   const cjk = tokenEstimate.estimateTextTokens('م'.repeat(400))
   assert.ok(cjk >= latin)
 })
+
+// ---------- v1.53.0: one engine — the request decides chat or agent ----------
+
+const engine = await loadUnit('src/services/chat/engineRouting')
+
+test('engine: a plain question stays a conversation', () => {
+  assert.equal(engine.classifyEngineIntent('ما هو الفرق بين TCP و UDP؟').mode, 'chat')
+  assert.equal(engine.classifyEngineIntent('explain how vectors work').mode, 'chat')
+  assert.equal(engine.classifyEngineIntent('hey').mode, 'chat')
+  assert.equal(engine.classifyEngineIntent('').mode, 'chat')
+})
+
+test('engine: an actionable request routes to the agent pipeline', () => {
+  assert.equal(engine.classifyEngineIntent('اعمل لي ملف PDF فيه تقرير عن السوق').mode, 'agent')
+  assert.equal(engine.classifyEngineIntent('create a landing page with html and css').mode, 'agent')
+  assert.equal(engine.classifyEngineIntent('حلل هذا الرابط https://example.com ولخصه').mode, 'agent')
+  assert.equal(engine.classifyEngineIntent('fix the bug in src/app/main.ts').mode, 'agent')
+})
+
+test('engine: session pin and explicit override win over the classifier', () => {
+  // legacy agent-pinned session (3D entry) stays agent
+  assert.equal(engine.resolveEngineForTurn('agent', 'auto', 'hi'), 'agent')
+  // explicit one-turn override wins both ways
+  assert.equal(engine.resolveEngineForTurn(undefined, 'agent', 'hello'), 'agent')
+  assert.equal(engine.resolveEngineForTurn('agent', 'chat', 'build a page'), 'chat')
+  // typed @agent is a user action, not a guess
+  assert.equal(engine.resolveEngineForTurn('auto', 'auto', '@agent رتب الملفات'), 'agent')
+  // unified: old 'chat' sessions now follow the request too
+  assert.equal(engine.resolveEngineForTurn('chat', 'auto', 'create index.html'), 'agent')
+  assert.equal(engine.resolveEngineForTurn('auto', 'auto', 'what is a monad?'), 'chat')
+})

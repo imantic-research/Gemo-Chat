@@ -353,3 +353,29 @@
     border-left: none;
   }
 }
+
+/* ---------- v1.53.0 Living document: عدد الكتابات + شارة المستند الحيّ ---------- */
+
+.revChip {
+  flex: none;
+  padding: 0 6px;
+  border-radius: 5px;
+  font-size: 9.5px;
+  font-weight: 650;
+  letter-spacing: 0.02em;
+  line-height: 15px;
+  font-variant-numeric: tabular-nums;
+  color: var(--dsw-alias-label-secondary, #61666d);
+  background: var(--dsw-alias-interactive-bg-hover, rgba(38, 49, 72, 0.06));
+}
+
+.livingChip {
+  flex: none;
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--dsw-alias-state-success-primary, #22a06b);
+  background: color-mix(in srgb, var(--dsw-alias-state-success-primary, #22a06b) 10%, transparent);
+}

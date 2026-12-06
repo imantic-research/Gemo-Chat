@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import clsx from 'clsx'
 import {
@@ -19,6 +19,7 @@ import {
   usePermissionMode,
   type PermissionMode,
 } from '../../services/agent/permissions.js'
+import { resolveApproval, useNotifications } from '../../services/notifications/store.js'
 import styles from './ApprovalSelector.module.css'
 
 /**
@@ -33,6 +34,15 @@ import styles from './ApprovalSelector.module.css'
  *   الاختيار فوري وفعّال ومحفوظ (gemocode:agent-engine) —— محرك الأدوات يقرأه
  *   قبل كل تنفيذ (permissions.ts نفسه لم يتغير — نظام واحد متكامل).
  * - لوحة القديمة (الصف أسفل صندوق الإرسال) أزيلت من ChatInput مع حاومتها.
+ */
+
+/**
+ * v1.53.0（«توحد system و كمان توحد tool approval»）—— سطح موافقات واحد:
+ * الطابور المعلّق كان يُعرض في جرس الإشعارات فقط؛ صندوق الإرسال كان يعرض
+ * «سياسة» الموافقة بلا أن يرى المستخدم ما ينتظر فعلًا. الآن أعلى نفس النافذة
+ * قائمة «قيد الموافقة» تقرأ نفس مخزن الإشعارات (pendingApprovals) وتقرّر عبر
+ * resolveApproval نفسها — قائمة واحدة، قرار واحد، مهما كان المكان الذي فُتح منه.
+ * شارة صغيرة على الزر تُظهر العدد المعلّق كي لا يمرّ طلب دون أن يُرى.
  */
 
 /**
@@ -119,10 +129,16 @@ export const ApprovalSelector = () => {
     side: 'top' as Side,
     align: 'start' as Align,
     offset: 8,
-    maxHeight: 340,
-    minSpace: 240,
+    maxHeight: 420,
+    minSpace: 260,
   })
   useDismiss(open, [anchorRef, floatingRef], () => setOpen(false))
+  const items = useNotifications((state) => state.items)
+  // v1.53.0: نفس طابور الجرس — لا مصدر ثانٍ للموافقات
+  const pending = useMemo(
+    () => items.filter((entry) => entry.type === 'approval' && entry.approval),
+    [items]
+  )
   useEffect(() => {
     if (open) {
       setHighlight(MODES.findIndex((item) => item.id === mode))
@@ -162,7 +178,9 @@ export const ApprovalSelector = () => {
         ref={anchorRef}
         className={clsx(styles.trigger, open && styles.triggerOpen)}
         style={{ '--mode-c': current.color } as React.CSSProperties}
-        aria-label={`${t('approvalSelectorLabel')} — ${t(current.labelKey)}`}
+        aria-label={`${t('approvalSelectorLabel')} — ${t(current.labelKey)}${
+          pending.length > 0 ? ` — ${t('approvalsPendingCount', { count: pending.length })}` : ''
+        }`}
         aria-haspopup="listbox"
         aria-expanded={open}
         title={`${t('approvalSelectorLabel')} — ${t(current.labelKey)}`}
@@ -170,6 +188,11 @@ export const ApprovalSelector = () => {
       >
         {/* v1.48.1：图标随模式切换（Book / Hand / LockOpen）—— 图标即职能，颜色即风险 */}
         <current.icon className={styles.icon} aria-hidden />
+        {pending.length > 0 ? (
+          <span className={styles.pendingBadge} aria-hidden>
+            {pending.length > 9 ? '9+' : pending.length}
+          </span>
+        ) : null}
       </button>
       {open
         ? createPortal(
@@ -184,7 +207,50 @@ export const ApprovalSelector = () => {
               tabIndex={-1}
               onKeyDown={onKeyDown}
             >
-              <div className={styles.header} aria-hidden>{t('approvalSelectorLabel')}</div>
+              {/* v1.53.0: قيد الموافقة — أول ما تراه العين، لأنه الفعل الذي ينتظر */}
+              <div className={styles.pendingSection}>
+                <div className={styles.pendingHead}>
+                  <span>{t('approvalsPendingTitle')}</span>
+                  {pending.length > 0 ? (
+                    <span className={styles.pendingCount}>{pending.length}</span>
+                  ) : null}
+                </div>
+                {pending.length === 0 ? (
+                  <p className={styles.pendingEmpty}>{t('approvalsPendingEmpty')}</p>
+                ) : (
+                  <ul className={styles.pendingList}>
+                    {pending.map((entry) => (
+                      <li key={entry.id} className={styles.pendingRow}>
+                        <span className={styles.pendingText}>
+                          <span className={styles.pendingTool}>
+                            {entry.approvalContext?.tool || t('approvalsPendingToolFallback')}
+                          </span>
+                          {entry.approvalContext?.detail ? (
+                            <span className={styles.pendingDetail}>{entry.approvalContext.detail}</span>
+                          ) : null}
+                        </span>
+                        <span className={styles.pendingActions}>
+                          <button
+                            type="button"
+                            className={clsx(styles.pendingBtn, styles.pendingApprove)}
+                            onClick={() => resolveApproval(entry.id, true)}
+                          >
+                            {t('approvalsApprove')}
+                          </button>
+                          <button
+                            type="button"
+                            className={clsx(styles.pendingBtn, styles.pendingDeny)}
+                            onClick={() => resolveApproval(entry.id, false)}
+                          >
+                            {t('approvalsDeny')}
+                          </button>
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+              <div className={styles.header} aria-hidden>{t('approvalPolicyTitle')}</div>
               <div className={styles.list}>
                 {MODES.map((item, index) => {
                   const selected = item.id === mode

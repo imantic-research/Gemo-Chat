@@ -8,7 +8,7 @@
  * - 发送时 store 从草稿读取工具并注入对应管线令牌（用户不可见，见 store.ts）；
  * - v1.41.0（用户命令）：Apps & Plugins 工具与其浮层整体移除 —— 工具面板不再有
  *   @plugin 项，应用连接系统从设计里退役（Skills Center 已是纯技能视图）。
- * - 模式选择已迁往侧栏（v1.22.3 · SiderModeMenu，ChatGPT 同款）。
+ * - 模式选择已迁往侧栏（v1.22.3 · mبدل الوضع المحذوف في v1.53.0，ChatGPT 同款）。
  * 手动输入 @image / @deepresearch 等旧令牌仍被 store 识别（高级用户路径，镜像层照样着色）。
  * 技术路线：textarea 原生编辑（光标 / 选区 / 撤销 / 粘贴全部保真）+
  * 同版式镜像层做着色 —— 不引入 contenteditable，不丢任何原生能力。
