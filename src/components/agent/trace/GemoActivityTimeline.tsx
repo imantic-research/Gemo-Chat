@@ -1107,7 +1107,7 @@ export const GemoActivityTimeline = memo(function GemoActivityTimeline({
   const thinkingCarriesPhase =
     !active && streaming && !imageOnlyInFlight && headerLabel === t('actGeneratingResponse') && lastThinkingItemId !== undefined
   const headerElapsed =
-    streaming && headerSince !== undefined && now > headerSince && !thinkingCarriesPhase
+    streaming && headerSince !== undefined && now > headerSince
       ? formatActivityDuration(headerSince, now)
       : undefined
 

@@ -12,6 +12,8 @@ import { fileURLToPath } from 'node:url'
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 
 const suites = [
+  ['test:v157-contract', 'scripts/test-v157-tool-contract.mjs'],
+  ['test:v157-phases', 'scripts/test-v157-stream-phases.mjs'],
   ['test:tools', 'scripts/test-tools.mjs'],
   ['test:prompts', 'scripts/test-prompts.mjs'],
   ['test:policy', 'scripts/test-policy.mjs'],

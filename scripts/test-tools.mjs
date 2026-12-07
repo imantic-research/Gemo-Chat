@@ -203,12 +203,13 @@ const check = (name, ok, detail = '') => {
   check('权限迁移：full 级 → full', migratePermissionMode({ agentMode: 'supervised', permissionLevel: 'full' }) === 'full')
   check('权限迁移：approval 模式 → standard（旧中间档收敛）', migratePermissionMode({ agentMode: 'approval', permissionLevel: 'workspace' }) === 'standard')
   check('权限迁移：supervised 模式 → standard（旧中间档收敛）', migratePermissionMode({ agentMode: 'supervised', permissionLevel: 'workspace' }) === 'standard')
-  // v1.24.3: الافتراضي الجديد Full Access (قيود أدوات أخف) — الترحيل نفسه يقرأ الوضع المحفوظ أولًا
-  check('权限迁移：autonomous+workspace → full 默认', migratePermissionMode({ agentMode: 'autonomous', permissionLevel: 'workspace' }) === 'full')
+  // v1.49.0（«توحدي مسار صلاحيات» P1）：سقوط الهجرة يعود إلى DEFAULT_MODE واحد ('standard') —
+  // v1.57.0：断言与实现同步（旧断言仍是 v1.24.3 的 'full'，与实现/测试名都矛盾）
+  check('权限迁移：autonomous+workspace → standard 默认', migratePermissionMode({ agentMode: 'autonomous', permissionLevel: 'workspace' }) === 'standard')
   check('权限迁移：旧 ask_all 值 → standard', migratePermissionMode({ permissionMode: 'ask_all' }) === 'standard')
   check('权限迁移：旧 guarded 值 → standard', migratePermissionMode({ permissionMode: 'guarded' }) === 'standard')
   check('权限迁移：新值直接沿用', migratePermissionMode({ permissionMode: 'full' }) === 'full')
-  check('权限迁移：空输入 → standard 默认', migratePermissionMode({}) === 'full')
+  check('权限迁移：空输入 → standard 默认（v1.49.0 单一安全默认）', migratePermissionMode({}) === 'standard')
 
   // 4.2 resolvePermission 决策矩阵（三档）
   const allow = { enabled: true, permission: 'allow' }

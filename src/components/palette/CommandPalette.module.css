@@ -51,6 +51,13 @@
   }
 }
 
+/* v1.57.0：锚定模式（贴发送框上方、同宽同缘）—— 取消屏幕居中的 margin-top，
+   定位/尺寸全部由内联 style 提供（left/width/bottom/maxHeight），这里只负责
+   去掉居中布局残留并保持同一圆角/阴影语言。 */
+.panelAnchored {
+  margin-top: 0;
+}
+
 .searchRow {
   display: flex;
   align-items: center;

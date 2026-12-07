@@ -484,6 +484,7 @@ export const en = {
   modalityIncompatibleVideoGeneration: 'video generation',
   // ---------- v1.20.1 visible-failure contract (user spec Phase 4/5B) ----------
   errorEmptyResponse: 'The provider completed twice without producing any usable answer content (an automatic retry was already attempted). Your message was preserved — retry, or switch model/provider if it keeps happening.',
+  errorStalledEngine: 'The engine stopped producing output (no stream bytes, no tool progress for over 90s) — the stalled run was aborted so it cannot hang forever. Your message was preserved — retry to continue.',
   errorResponseInterrupted: 'The response stream was cut off before the answer finished (connection interrupted mid-stream).',
   errorResponseProtocol: 'The provider returned a response with an unexpected shape (protocol mismatch) — the request was answered but could not be interpreted.',
   errorResponseTimeout: 'The provider took too long to respond (timeout) — connection, first token, or stream inactivity limit reached.',
@@ -631,10 +632,10 @@ export const en = {
   artifactPanelTitle: 'Preview',
   artifactPreviewButton: 'Preview',
   artifactDownload: 'Download',
-  // v1.57.0 — canvas header overflow menu (reference header: tabs + one menu + close)
-  artifactMore: 'More actions',
   artifactPrintPdf: 'Print / PDF',
   artifactRefresh: 'Refresh preview',
+  // v1.57.0 — canvas header overflow menu (reference header: tabs + one menu + close)
+  artifactMore: 'More actions',
 
   // ---------- Integration Hub ----------
   pluginVoiceInput: 'Voice input',
@@ -1180,6 +1181,12 @@ export const en = {
   planApprove: 'Approve & run',
   planEdit: 'Edit',
   planCancel: 'Cancel',
+  planDone: 'Done',
+  planUnselectAll: 'Unselect all',
+  planSelectAll: 'Select all',
+  planSelectedCount: '{count}/{total} selected',
+  planApprovedTitle: 'Plan approved',
+  planApprovedBody: 'Execution started — {count} step(s) will run in order',
   pluginPythonAgent: 'Python sandbox',
   pluginPythonAgentDescription: 'Agent tool: run real Python (Pyodide/WebAssembly) in the browser, no server needed.',
   integrationToolImageGenerate: 'Image generate',

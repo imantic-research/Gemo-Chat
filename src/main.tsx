@@ -107,8 +107,16 @@ if (typeof window !== 'undefined') {
   }
 }
 
-createRoot(document.getElementById('root') as HTMLElement).render(
-  <AppErrorBoundary>
-    <App />
-  </AppErrorBoundary>
-)
+// v1.57.0：Design Harness（设计验收台）—— 仅 URL 带 #design-harness 时渲染真实
+// 组件 + 真实样式的演示态（计划草稿审批 / 命令面板锚定 / @ 面板），用于像素级
+// 设计验收；普通入口零影响。主题 / 字体 / 全局样式已由上方 setup* 加载，验收台
+// 看到的 token 与生产一致。
+if (typeof location !== 'undefined' && location.hash.includes('design-harness')) {
+  void import('./app/DesignHarness.js')
+} else {
+  createRoot(document.getElementById('root') as HTMLElement).render(
+    <AppErrorBoundary>
+      <App />
+    </AppErrorBoundary>
+  )
+}

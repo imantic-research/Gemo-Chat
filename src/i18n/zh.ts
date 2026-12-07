@@ -466,6 +466,7 @@ export const zh = {
   modalityIncompatibleVideoGeneration: '视频生成',
   // ---------- v1.20.1 可见失败契约（用户规格 Phase 4/5B） ----------
   errorEmptyResponse: '服务商连续两次结束响应且没有产出任何可用的回答内容（已自动重试过一次）。你的消息已保留 —— 请重试；若反复出现请更换模型或服务商。',
+  errorStalledEngine: '引擎停止产出（超过 90 秒没有任何流内容与工具进展）—— 已中止僵死的运行，避免无限挂起。你的消息已保留 —— 点击重试即可继续。',
   errorResponseInterrupted: '响应流在回答结束前被切断（传输中途连接中断）。',
   errorResponseProtocol: '服务商返回了无法解释的响应形状（协议不匹配）—— 请求有应答但内容无法解析。',
   errorResponseTimeout: '服务商响应超时 —— 连接建立、首令牌或流空闲的限制已到达。',
@@ -611,10 +612,10 @@ export const zh = {
   artifactPanelTitle: '预览',
   artifactPreviewButton: '预览',
   artifactDownload: '下载',
-  // v1.57.0 — 画布头部溢出菜单（参考头部：标签组 + 一个菜单 + 关闭）
-  artifactMore: '更多操作',
   artifactPrintPdf: '打印 / PDF',
   artifactRefresh: '刷新预览',
+  // v1.57.0 — 画布头部溢出菜单（参考头部：标签组 + 一个菜单 + 关闭）
+  artifactMore: '更多操作',
 
   // ---------- 集成中心 / Integration Hub ----------
   pluginVoiceInput: '语音输入',
@@ -1150,6 +1151,12 @@ export const zh = {
   planApprove: '批准执行',
   planEdit: '编辑',
   planCancel: '取消',
+  planDone: '完成',
+  planUnselectAll: '全不选',
+  planSelectAll: '全选',
+  planSelectedCount: '已选 {count}/{total}',
+  planApprovedTitle: '计划已批准',
+  planApprovedBody: '开始执行 —— 将按顺序运行 {count} 个步骤',
   pluginPythonAgent: 'Python 沙箱',
   pluginPythonAgentDescription: 'Agent 工具：浏览器内真实运行 Python（Pyodide/WebAssembly），无需服务器。',
   integrationToolImageGenerate: '生成图片',

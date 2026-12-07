@@ -92,6 +92,17 @@ import type {
   ResearchStepPart,
 } from '../../agent/types.js'
 import { useEngineSettings } from '../../agent/engineSettings.js'
+// v1.57.0（مرحلة أولى من تفكيك stream.ts · بلا تغيير سلوك）：الطبقات الخالصة
+// للمراحل الخمس (تجميع الطلب / تحليل البثّ / حلقة الأدوات / ما بعد المعالجة / الحفظ) —
+// قرارات قابلة للاختبار في Node، والتنفيذ ذو الأثر الجانبي يبقى طبقة رقيقة هنا.
+import {
+  annotateStalledStages,
+  deriveStepBudget,
+  evaluateWatchdogTick,
+  MAX_AUTO_CONTINUE_ROUNDS,
+  AUTO_CONTINUE_DELAY_MS,
+  WATCHDOG_TICK_MS,
+} from './streamPhases.js'
 import { addMemoryDetailed, extractFromAssistantReply, extractFromUserMessage, toMemoryPrompt, type MemoryCategory } from '../../memory/store.js'
 import { extractAndStoreMemories } from '../../memory/extract.js'
 import {
@@ -220,11 +231,9 @@ import {
 let extractionTurnCounter = 0
 
 // ---------- v1.48.1 Auto-Continue（输出触顶自动续写） ----------
-/** 续写链深度上限：每轮输出上限是窗口的 25%（≥4K），5 轮 = 全窗口量级的输出
- *  保险丝 —— 防止「无限续写烧 token」的最坏情况，同时给超长代码/文档留足余量 */
-const MAX_AUTO_CONTINUE_ROUNDS = 5
-/** 触顶后到发起续写的缓冲：让 UI 落定、让排队发送/用户停止先走 */
-const AUTO_CONTINUE_DELAY_MS = 350
+// v1.57.0：常量提升到 streamPhases.ts（مرحلة أولى من التفكيك — مصدر واحد لكل ثوابت
+// المراحل）。MAX_AUTO_CONTINUE_ROUNDS = 5 与 AUTO_CONTINUE_DELAY_MS = 350 语义不变，
+// 由文件顶部 import 提供（续写链深度上限 / 触顶后缓冲）。
 
 /** v1.24.0 (PHASE 10 根修)：路由器时延表提升为模块级持久表 —— 旧实现每次 routeFor
  *  新建空表且 recordLatency 零调用 → 时延项恒为 0（「惯性死项」）。现在每轮真实
@@ -279,6 +288,16 @@ export const streamReply = async (sessionId: string, initial: AssistantMessage, 
   set((state) => ({ streaming: { ...state.streaming, [sessionId]: controller } }))
   let reply = initial
   let frame = 0
+  // v1.57.0（تعليق الجذور · Root hang fix）：lastFlushAt 是「最后一笔真实落盘」的
+  // 真源 —— 每一次 flush（字节落盘 / 心跳 / 阶段行）都会推进它。Turn Watchdog
+  // 用它区分「引擎在工作但界面没画出来」（rAF 饿死 → 立即代刷）与「引擎真静默」
+  // （长时间无任何事件 → 如实标注 + 最后防线中止）。
+  let lastFlushAt = Date.now()
+  /** v1.57.0：上一次「静默标注」时间 —— 标注节流（10s 一次），让等待计数诚实增长。 */
+  let lastAnnotateAt = 0
+  /** v1.57.0：看门狗中止旗标 —— 与「用户主动停止」严格区分：用户停止 → stopped；
+   *  看门狗判定真僵死 → 可重试的 timeout 错误（诚实呈现 + 一键重试入口）。 */
+  let watchdogFired = false
   // reasoning_effort 被拒后的自动降级只执行一次，避免其他 400 报错造成循环
   let effortRetried = false
   // v1.42.0：max_tokens 被严格服务商拒绝时剥离重发一次（主请求现在携带 8192）
@@ -392,11 +411,93 @@ export const streamReply = async (sessionId: string, initial: AssistantMessage, 
     if (controller.signal.aborted && get().streaming[sessionId] !== controller) {
       return
     }
+    // v1.57.0：真实落盘时间戳 —— Turn Watchdog 的「引擎活着」证据。
+    lastFlushAt = Date.now()
     // v1.56.0：每次真实落盘 = 一次真实脉搏 —— 界面据此显示「最后输出距今 Ns」。
     noteStreamPulse(sessionId)
     updateReply(sessionId, reply)
   }
   streamFlushes.set(sessionId, flush)
+
+  // ---------- v1.57.0（تعليق الجذور · Root hang fix）：Turn Watchdog ----------
+  // 用户投诉（«لما يعمل شي يعلق او يتوقف، ما يظهر أنه يشتغل، وبعد التعليق يوريك أنه
+  // كمل»）的三条根因，一次性根治：
+  //
+  // ① rAF 饿死（主犯）：旧实现在流式增量时只走 `frame ||= requestAnimationFrame(flush)`
+  //    —— 分屏模式（用户平板实拍即分屏）、后台标签页、部分安卓 WebView 里 rAF 被
+  //    暂停/降到 0-1fps，而 document.visibilityState 仍是 'visible'（旧代码只处理了
+  //    'hidden' 分支）→ 流式期间界面完全冻结，回合结束后一次性画出全部内容 ——
+  //    正是「先挂住、然后突然显示已完成」。根修：scheduleFlush() 时间兜底 —— rAF
+  //    派出后 200ms 内没画出来（被饿死），setTimeout 直接落盘。任何场景下 UI 都能
+  //    每秒推进，绝不依赖 rAF 是否幸存。
+  //
+  // ② 静默不可见：模型长思考 / 工具长执行 / 退避重试期间，若某条路径没有自己的
+  //    心跳，时间线一行都不动 → 用户以为挂死。Watchdog 每秒检查：静默超过 12s 且
+  //    有活动阶段行时，只把真实等待秒数写进该行 detail（«name · 27s»）—— 不伪造
+  //    步骤、不假进度，只是把「引擎还在等」如实画出来。
+  //
+  // ③ 最后防线：所有已知等待点都有界（工具围栏、审批 60s、SSE 空闲 45s、退避封顶）
+  //    但历史证明总有第三方组合拳能绕过。若 90s 内连一笔落盘都没有（心跳与字节
+  //    全灭），判定真实僵死 —— 用 timeout 语义中止本轮，让 recovery 的自动重试
+  //    接管（网络/超时类错误本就可恢复），而不是永远挂着。
+  // v1.57.0：决策逻辑提升到 streamPhases.ts（evaluateWatchdogTick — 纯函数、Node 可测），
+  // 这里只保留副作用薄层：读当前状态 → 取决策 → 执行（flush / 标注 / 中止）。
+  const turnWatchdog = globalThis.setInterval(() => {
+    // 活动阶段行的轻量快照（决策层只需要 id/stage/status/detail）
+    const activeStages = reply.blocks.flatMap((block) =>
+      block.type === 'agent_stage' && block.status === 'active'
+        ? [{ id: block.id, stage: block.stage as string, status: 'active', detail: block.detail }]
+        : []
+    )
+    const decision = evaluateWatchdogTick({
+      aborted: controller.signal.aborted,
+      pendingFrame: frame !== 0,
+      quietMs: Date.now() - lastFlushAt,
+      activeStages,
+    })
+    if (decision.action === 'flush') {
+      // ① 待画帧 + rAF 饿死 → 立即代刷（flush 自身幂等：清帧、清零、落盘）
+      flush()
+      return
+    }
+    if (decision.action === 'annotate') {
+      // ② 如实的静默标注：只把真实等待秒数写进仍 active 的阶段行（不伪造步骤）。
+      // lastFlushAt 不推进（它是「真实进展」的真源，标注不是进展）；节流 10s 一次，
+      // 让可见计数器诚实增长：waiting 12s → 22s → 32s…
+      if (Date.now() - lastAnnotateAt < 10_000) {
+        return
+      }
+      lastAnnotateAt = Date.now()
+      const nextStages = annotateStalledStages(activeStages, decision)
+      if (!nextStages) {
+        return
+      }
+      const byId = new Map(nextStages.map((stage) => [stage.id, stage]))
+      reply = {
+        ...reply,
+        blocks: reply.blocks.map((block) => {
+          if (block.type !== 'agent_stage') {
+            return block
+          }
+          const patch = byId.get(block.id)
+          return patch ? { ...block, detail: patch.detail } : block
+        }),
+      }
+      noteStreamPulse(sessionId)
+      updateReply(sessionId, reply)
+      return
+    }
+    if (decision.action === 'hard-stall') {
+      // ③ 完全静默 + 没有任何活动阶段可标注 = 真僵死（心跳/字节/围栏全灭）
+      watchdogFired = true
+      controller.abort(
+        new ApiError(
+          'timeout',
+          `Turn watchdog: no engine output for ${decision.seconds}s (no stream bytes, no tool progress, no heartbeat). Aborting so auto-retry can take over instead of hanging forever.`
+        )
+      )
+    }
+  }, WATCHDOG_TICK_MS)
 
   // ---------- v9.5.1 Agent Execution Intelligence：阶段事件 / 动态预算 / 记忆 / 恢复 ----------
   // v1.19.0.1（审计第 8 条「Do not use Agent execution stages as ordinary Chat
@@ -482,23 +583,11 @@ export const streamReply = async (sessionId: string, initial: AssistantMessage, 
     return () => globalThis.clearInterval(timer)
   }
 
-  /** Dynamic Step Budget：按任务复杂度分配 16–64 步（关闭则固定 32） */
+  /** Dynamic Step Budget：按任务复杂度分配 16–64 步（关闭则固定 32）
+   *  v1.57.0：权重表提升到 streamPhases.ts（deriveStepBudget — 纯函数，同权重不变） */
   const engineSettings = useEngineSettings.getState()
-  const computeStepBudget = (): number => {
-    if (!engineSettings.dynamicStepBudget) {
-      return 32
-    }
-    let budget = 32
-    const text = request.question.content
-    if (text.length > 500) budget += 12
-    if (text.length > 1500) budget += 16
-    if (request.question.files.length > 0) budget += 12
-    if (agentEffort === 'high') budget += 24
-    if (agentEffort === 'low') budget -= 12
-    // v1.0.7：步数预算上限 64 → 128，深任务加权 —— 不再人为掐断长任务（用户拍板：不加
-    // 人为上限）；真正的防呆由循环检测（同参重复 3 次）与手动停止承担。
-    return Math.max(16, Math.min(128, budget))
-  }
+  const computeStepBudget = (): number =>
+    deriveStepBudget({ settings: engineSettings, question: request.question, agentEffort })
 
   /** 长期记忆：开启时只检索与本轮相关的条目（绝不全量注入；不改变模型权重） */
   const memoryContext =
@@ -1495,6 +1584,9 @@ export const streamReply = async (sessionId: string, initial: AssistantMessage, 
           // 计划解析失败 → 落回正常流式回答
         }
         // ---------- 流式请求：DeepSeek 专有协议 / OpenAI 兼容（Agent 循环） ----------
+        // ═══════════ PHASE 2/5 · تحليل البثّ (Stream Analysis) ═══════════
+        // v1.57.0：拆解标识 —— SSE 事件流 → 回复块（thinking 闸门 / 标题捕获 /
+        // 脉冲调度）。事件消费的每一步都直接落 reply，无隐藏状态。
         const consumeStream = async (
           events: AsyncGenerator<import('../../api/types.js').MessageStreamEvent>,
           onToolCalls?: (calls: AgentToolCall[]) => void
@@ -1545,8 +1637,18 @@ export const streamReply = async (sessionId: string, initial: AssistantMessage, 
             reply = applyEvent(reply, event, Date.now(), blockIndexes)
             if (document.visibilityState === 'hidden') {
               flush()
-            } else {
-              frame ||= requestAnimationFrame(flush)
+            } else if (!frame) {
+              // v1.57.0（تعليق الجذور ①）：rAF 时间兜底 —— 分屏/后台标签/受节流的
+              // WebView 里 visibilityState 仍是 'visible'，但 rAF 被暂停或降到
+              // 0-1fps → 旧实现整轮冻结、结束后一次性画出全部内容。现在 rAF 派出
+              // 后 200ms 内未被回调（被饿死）就用 setTimeout 直接落盘；rAF 正常时
+              // flush() 已清帧，兜底计时器只会空转一次，零额外开销。
+              frame = requestAnimationFrame(flush)
+              globalThis.setTimeout(() => {
+                if (frame) {
+                  flush()
+                }
+              }, 200)
             }
           }
         }
@@ -1705,6 +1807,9 @@ export const streamReply = async (sessionId: string, initial: AssistantMessage, 
                     0.22
                 )
               : 0
+          // ═══════════ PHASE 1/5 · تجميع الطلب (Request Assembly) ═══════════
+          // v1.57.0：拆解标识 —— 系统提示 / 上下文注入 / 工具预留 / 窗口档位在此汇成
+          // 一个 buildOpenAIRequest 选项对象（纯数据装配，无网络副作用）。
           const baseRequest = await buildOpenAIRequest(model, prepared.history, prepared.question, {
             prefix: prepared.prefix,
             // v9.5.1 搜索结果只在首轮提问时注入（续写不重复注入）
@@ -1760,6 +1865,9 @@ export const streamReply = async (sessionId: string, initial: AssistantMessage, 
             // «I'll search…» 说完就停的根修，与工具声明同一真源）
             capabilityNote: runtimeCapabilityNote(declaredToolsRound1, toolsEnabled && agentToolsOffered),
           })
+          // ═══════════ PHASE 3/5 · حلقة الأدوات (Tool Loop) ═══════════
+          // v1.57.0：拆解标识 —— 选工具 → 校验 → 权限 → 围栏执行 → 结果配对回传，
+          // 直到最终回答 / 预算收尾。执行契约见 toolContract.ts，结果信封见 toolResult.ts。
           while (true) {
             // v1.24.1：每轮重置内容旗标 —— overflow 恢复只看「失败那一轮」是否
             // 已交付过正文（400 是请求级拒绝，流未开始 → 旗标仍为 false）。
@@ -2257,6 +2365,9 @@ export const streamReply = async (sessionId: string, initial: AssistantMessage, 
                   }
                 }
               }
+            // ═══════════ PHASE 4/5 · ما بعد المعالجة (Post-processing) ═══════════
+            // v1.57.0：拆解标识 —— 完成证据化 / 假完成防线 / 交付核验 / 路径核查 /
+            // 质量闸（Guard+Judge）全部只读回复与 trail，产出纠偏指令或放行。
               // ---------- v9.5.1 Stage 12 Verification：真实本地自检（交付过文件才出现） ----------
               // v1.0.3：自检数据源改为本轮真实交付/修改的文件块（deliveredFileBlocks）——
               // 修改既有文件不再往聊天里贴完整代码，旧实现从聊天文本反推文件会漏检这些改动。
@@ -3698,6 +3809,17 @@ export const streamReply = async (sessionId: string, initial: AssistantMessage, 
           })
           break
         }
+        // v1.57.0：看门狗中止 ≠ 用户停止 —— 真僵死落「可重试的超时错误」而非 stopped，
+        // 用户拿到诚实说明与一键重试，而不是无声的“已停止”。
+        if (controller.signal.aborted && watchdogFired) {
+          reply = settleReply(reply, 'error', Date.now(), {
+            kind: 'timeout',
+            message: 'engine stalled with no output for over 90s (watchdog)',
+            localMessage: { key: 'errorStalledEngine' },
+            retryable: true,
+          })
+          break
+        }
         reply = settleReply(reply, controller.signal.aborted ? 'stopped' : 'done', Date.now())
         // ---------- v1.22.0：聊天能力回执（正面）——真实成功也是证据 ----------
         if (!controller.signal.aborted) {
@@ -3714,8 +3836,18 @@ export const streamReply = async (sessionId: string, initial: AssistantMessage, 
         }
         break
       } catch (error) {
+        // v1.57.0：看门狗中止 ≠ 用户停止 —— 同一诚实口径（可重试的超时错误）。
         if (controller.signal.aborted) {
-          reply = settleReply(reply, 'stopped', Date.now())
+          if (watchdogFired) {
+            reply = settleReply(reply, 'error', Date.now(), {
+              kind: 'timeout',
+              message: error instanceof Error ? error.message : 'engine stalled (watchdog)',
+              localMessage: { key: 'errorStalledEngine' },
+              retryable: true,
+            })
+          } else {
+            reply = settleReply(reply, 'stopped', Date.now())
+          }
           break
         }
         if (preparing) {
@@ -4057,7 +4189,13 @@ export const streamReply = async (sessionId: string, initial: AssistantMessage, 
         break
       }
     }
+  // ═══════════ PHASE 5/5 · الحفظ (Saving / Finalize) ═══════════
+  // v1.57.0：拆解标识 —— 阶段收尾安全网 / 检查点 / 落盘 / 记忆提取 / 通知，全部
+  // 在单一 finally 出口（每条退出路径只结算一次）。
   } finally {
+    // v1.57.0：看门狗必须随回合结束停止 —— 挂着的 interval 会持有整个闭包
+    //（reply / controller）直到 GC，且回合外的静默检查没有意义。
+    globalThis.clearInterval(turnWatchdog)
     titleRequests.delete(controller)
     streamFlushes.delete(sessionId)
     cancelAnimationFrame(frame)

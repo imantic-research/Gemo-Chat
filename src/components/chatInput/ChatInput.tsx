@@ -38,6 +38,8 @@ import {
 import { stopReadAloud } from '../../services/speech/readAloud.js'
 import { Tooltip } from '../base/Tooltip.js'
 import { ModeSelector } from './ModeSelector.js'
+// v1.57.0：命令面板（Ctrl/⌘+K）贴齐发送框 —— 挂载时登记真实 Composer 元素
+import { registerComposer } from './composerAnchor.js'
 // v1.48.0：Tool approvals 迁居发送框内 —— + 旁的模式彩色盾形图标（原下方整行已拆）
 // v1.48.0：录音界面重设计（ChatGPT/Grok 同感）—— 录音/转写态接管输入区
 import { ensureApiKey } from '../settings/settingsDialogState.js'
@@ -127,6 +129,11 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
   const mirrorRef = useRef<HTMLDivElement>(null)
   const caretMarkerRef = useRef<HTMLSpanElement>(null)
   const composerRef = useRef<HTMLDivElement>(null)
+  // v1.57.0：命令面板锚点登记（Ctrl/⌘+K 贴齐发送框；卸载注销，无 Composer 界面回退居中）
+  useEffect(() => {
+    registerComposer(composerRef.current)
+    return () => registerComposer(null)
+  }, [])
   const [caret, setCaret] = useState(0)
   const [palettePos, setPalettePos] = useState<{ bottom: number; left: number; width?: number } | null>(
     null

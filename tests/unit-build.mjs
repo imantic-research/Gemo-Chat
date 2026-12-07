@@ -22,6 +22,10 @@ const sources = [
   'src/services/agent/tokenEstimate.ts',
   // v1.53.0: one engine — the request decides chat vs agent (no mode toggle)
   'src/services/chat/engineRouting.ts',
+  // ---------- v1.57.0：streamPhases 纯函数层（watchdog / step budget — Node 可测） ----------
+  'src/services/chat/store/streamPhases.ts',
+  // ambient 声明（__API_ORIGIN__ —— engineRouting 传递依赖 api/client）
+  'src/env.d.ts',
 ]
 
 let built = false

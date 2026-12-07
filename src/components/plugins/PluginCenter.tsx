@@ -77,7 +77,13 @@ export const PluginCenter = () => {
             skill.prompt.toLowerCase().includes(normalizedQuery)
         )
         .filter((skill) =>
-          tab === 'all' ? true : tab === 'created' ? skill.createdAt > 0 && !skill.builtIn : tab === 'personal' ? !skill.builtIn : skill.builtIn
+          tab === 'all'
+            ? true
+            : tab === 'created'
+              ? skill.createdAt > 0 && !skill.builtIn
+              : tab === 'personal'
+                ? !skill.builtIn
+                : skill.builtIn
         )
         .slice()
         .sort((a, b) => Number(b.enabled) - Number(a.enabled))

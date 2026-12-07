@@ -247,6 +247,22 @@ const TIMEOUT_OF: Record<string, number> = {
   // v9.7.3：本地技能库（同步读写）
   skill_save: 3_000,
   skill_list: 3_000,
+  // v1.57.0（用户命令 «زيد قوي كل التولز الأساسية»）：此前这些工具吃 15s 默认档，
+  // 远程沙盒 / 浏览器核验类在真实网络抖动下被围栏误杀（timed_out 假失败 →
+  // 模型原地重试 → 用户看到「卡住」）。现在按各自内部真实最坏耗时显式定档：
+  //  - remote_* 远程执行（网络往返 + 运行 + 输出回收）最坏 40s+ → 60s；
+  //  - git_command 远程 Git 操作 → 30s；
+  //  - browser_verify 起页 + 等待 + 截图 + 分析 → 45s；start_app 同级 → 30s；
+  //  - 元工具（tool_search/describe/list_available）是纯内存查询 → 3s 快失败。
+  remote_terminal: 60_000,
+  remote_python: 60_000,
+  remote_node: 60_000,
+  git_command: 30_000,
+  browser_verify: 45_000,
+  start_app: 30_000,
+  tool_search: 3_000,
+  tool_describe: 3_000,
+  tool_list_available: 3_000,
 }
 
 const OUTPUT_SHAPE = (category: ToolCategory): ToolDefinition['outputSchema'] => {

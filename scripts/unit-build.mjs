@@ -60,6 +60,8 @@ const build = async () => {
     'src/services/chat/stageGate.ts',
     // ---------- v1.53.0：محرك واحد — تصنيف الطلب (chat/agent) بلا زر وضع ----------
     'src/services/chat/engineRouting.ts',
+  // ---------- v1.57.0：streamPhases 纯函数层（watchdog / step budget — Node 可测） ----------
+    'src/services/chat/store/streamPhases.ts',
     // ---------- v1.22.0：排队发送 + Live Project 实时同步 ----------
     'src/services/chat/store/sendQueue.ts',
     // ---------- v1.22.0：i18n 插值回归（{count} 单括号契约） ----------
@@ -106,6 +108,8 @@ const build = async () => {
     'src/services/agent/mcpClient.ts',
     // ---------- v1.20.0：Agent Execution Integrity（工具契约 / 执行状态机 / 运行时守卫） ----------
     'src/services/agent/toolContract.ts',
+    // ---------- v1.57.0：عقد نتيجة الأداة الموحّد v2 (envelope لكل الأدوات) ----------
+    'src/services/agent/toolResult.ts',
     'src/services/agent/executionState.ts',
     'src/services/agent/runtime.ts',
     // ---------- v1.18.2：根修审计新增 —— 会话隔离的发现层 / MCP 生命周期 / 动态入参校验 / 诊断层 ----------

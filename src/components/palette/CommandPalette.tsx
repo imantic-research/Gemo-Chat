@@ -1,5 +1,6 @@
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
+import clsx from 'clsx'
 import {
   IconBellOutline16,
   IconChartOutline16,
@@ -32,6 +33,8 @@ import { openNotifications } from '../../services/notifications/store.js'
 import { showToast } from '../base/toastState.js'
 import { openSettings } from '../settings/settingsDialogState.js'
 import { closePalette, togglePalette, useCommandPalette } from './paletteState.js'
+// v1.57.0：贴齐发送框 —— 面板打开时读取 Composer 真实矩形（同宽同缘、贴其上缘）
+import { getComposerRect } from '../chatInput/composerAnchor.js'
 import styles from './CommandPalette.module.css'
 
 /**
@@ -216,12 +219,39 @@ export const CommandPalette = () => {
 
   let lastGroup: TranslationKey | null = null
 
+  // v1.57.0（用户规格 «تفتح على صندوق نفس مقاس صندوق ارسال»）：命令面板与 @ 工具
+  // 面板同一锚定语言 —— 贴在发送框正上方、与发送框同宽同缘（固定定位，视口内
+  // 夹紧）；没有 Composer 的界面回退旧的居中浮层（零破坏）。锚定后不设
+  // margin-top，动画从自身位置升起。
+  const composerBox = getComposerRect()
+  const anchored =
+    composerBox !== null &&
+    composerBox.width >= 320 &&
+    composerBox.top > 120 &&
+    composerBox.bottom < window.innerHeight
+  const anchoredStyle = anchored
+    ? {
+        position: 'fixed' as const,
+        left: Math.max(8, Math.min(composerBox!.left, window.innerWidth - composerBox!.width - 8)),
+        width: composerBox!.width,
+        bottom: Math.max(8, window.innerHeight - composerBox!.top + 8),
+        maxHeight: Math.max(280, composerBox!.top - 24),
+      }
+    : undefined
+
   return createPortal(
     <div
       className={styles.overlay}
+      style={anchored ? { alignItems: 'flex-end', justifyContent: 'center' } : undefined}
       onMouseDown={(event) => event.target === event.currentTarget && closePalette()}
     >
-      <div className={styles.panel} role="dialog" aria-modal="true" aria-label={t('paletteTitle')}>
+      <div
+        className={clsx(styles.panel, anchored && styles.panelAnchored)}
+        style={anchoredStyle}
+        role="dialog"
+        aria-modal="true"
+        aria-label={t('paletteTitle')}
+>
         <div className={styles.searchRow}>
           <span className={styles.searchIcon}>
             <IconSearchOutline16 />
