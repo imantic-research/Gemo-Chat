@@ -130,7 +130,13 @@ test('engine: session pin and explicit override win over the classifier', () => 
   assert.equal(engine.resolveEngineForTurn('agent', 'chat', 'build a page'), 'chat')
   // typed @agent is a user action, not a guess
   assert.equal(engine.resolveEngineForTurn('auto', 'auto', '@agent رتب الملفات'), 'agent')
-  // unified: old 'chat' sessions now follow the request too
-  assert.equal(engine.resolveEngineForTurn('chat', 'auto', 'create index.html'), 'agent')
+  // v1.57.3 root fix («بالرغم أني اخترت وضع الشات استخدم حركة الأجينت»): a session
+  // the user pinned to Chat stays Chat — the pill and the engine obey the same
+  // choice. The classifier decides only for 'auto'/unset sessions.
+  assert.equal(engine.resolveEngineForTurn('chat', 'auto', 'create index.html'), 'chat')
+  assert.equal(engine.resolveEngineForTurn('chat', 'auto', 'build me a landing page website'), 'chat')
+  // …but a typed @agent command still wins over the pinned Chat session
+  assert.equal(engine.resolveEngineForTurn('chat', 'auto', '@agent create index.html'), 'agent')
+  // unset sessions keep the unified classifier path
   assert.equal(engine.resolveEngineForTurn('auto', 'auto', 'what is a monad?'), 'chat')
 })

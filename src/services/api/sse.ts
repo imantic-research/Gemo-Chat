@@ -115,13 +115,25 @@ export const DEFAULT_SSE_FIRST_BYTE_TIMEOUT_MS = 25_000
 /**
  * v1.57.0（用户命令 «مزالت مشكله تعليق في جذور المره هذه» — 挂起根修 · 事件层）：
  * 真实事件空闲上限 —— 字节空闲计时会被网关的 keep-alive 心跳（`: ping` 注释行、
- * 空帧）不断重置：连接「活着」但模型几百秒不产出任何事件，界面冻结在上一帧
- * （用户实测：verification 完成后冻结 18s+ 才突然全部蹦出）。现在：字节计时之外
- * 再加一层「真实 SSE 事件」计时 —— 注释/空帧只算字节，不算事件；真实事件
- * （有 data 的行）超过该窗口没到 → 判定僵死，抛同样的可恢复错误走自动重发。
- * 推理模型的长思考每个思考增量都是真实事件，不会误伤。
+ * 空帧）不断重置：连接「活着」但模型几百秒不产出任何事件，界面冻结在上一帧。
+ * 注释/空帧只算字节，不算事件；真实事件（有 data 的行）超过该窗口没到 → 判定
+ * 僵死，抛可恢复错误走自动重发。
  */
 export const DEFAULT_SSE_EVENT_IDLE_TIMEOUT_MS = 45_000
+/**
+ * v1.57.3（用户实测截图 «Stream hung … nothing actionable for 25s» — 误杀根修）：
+ * **首事件前的事件层窗口 —— 25s 上限退役。** v1.57.0 把首事件前的窗口钳在
+ * 首字节上限（min(45s, 25s) = 25s），但「keep-alive 字节在流、首 token 未到」
+ * 恰恰是推理模型/慢代理最普通的健康状态（Gemo Cloud → MiMo 冷启动、深度思考、
+ * 长上下文首推理都轻松超过 25s）。ChatGPT/Claude 对首 token 的客户端容忍度是
+ * 分钟级 —— 25s 直接砍流 = 用户看到的「稳定被切断」。现在分层归位：
+ * - **传输层真相**仍由字节层把守：首字节 25s、中途 45s 无字节 → 立判 + 自动重发；
+ * - **首事件前**（有字节、无真实事件 = 模型在思考）：120s 宽限（keep-alive 证明
+ *   通道活着，思考不是僵死）；超时才判僵死走自动重发；
+ * - **首事件后**（生成已开始）：45s 无真实事件 = 生成中途真僵死 → 立判。
+ * 三层各管其事：健康的思考流不再被砍，真正的僵死仍被有界地自愈。
+ */
+export const DEFAULT_SSE_FIRST_EVENT_TIMEOUT_MS = 120_000
 
 export async function* readServerSentEvents(
   stream: ReadableStream<Uint8Array>,
@@ -129,8 +141,10 @@ export async function* readServerSentEvents(
   idleTimeoutMs: number = DEFAULT_SSE_IDLE_TIMEOUT_MS,
   /** 每次真实收到字节时回调 —— 界面据此显示真实的静默时长（不是伪造进度）。 */
   onBeat?: () => void,
-  /** v1.57.0：真实事件空闲上限（keep-alive 注释不重置它）；undefined = 45s */
-  eventIdleTimeoutMs: number = DEFAULT_SSE_EVENT_IDLE_TIMEOUT_MS
+  /** v1.57.0：真实事件空闲上限（首事件后；keep-alive 注释不重置它）；undefined = 45s */
+  eventIdleTimeoutMs: number = DEFAULT_SSE_EVENT_IDLE_TIMEOUT_MS,
+  /** v1.57.3：首事件前的事件层窗口（有字节流动、模型在思考的宽限）；undefined = 120s */
+  firstEventTimeoutMs: number = DEFAULT_SSE_FIRST_EVENT_TIMEOUT_MS
 ): AsyncGenerator<ServerSentEvent> {
   const reader = stream.getReader()
   let sawFirstByte = false
@@ -207,8 +221,10 @@ export async function* readServerSentEvents(
       const window = sawFirstByte ? idleTimeoutMs : Math.min(idleTimeoutMs, DEFAULT_SSE_FIRST_BYTE_TIMEOUT_MS)
       if (eventRacePromise === null) {
         // 绝对死线：只在未武装时按当前窗口武装（keep-alive 字节不重置）。
+        // v1.57.3：首事件前用专属宽限窗口（120s，思考是健康状态）；首事件后用
+        // 生成中途窗口（45s）。传输层真相仍归字节层（首字节 25s / 无字节 45s）。
         eventRacePromise = armEventWindow(
-          sawFirstEvent ? eventIdleTimeoutMs : Math.min(eventIdleTimeoutMs, DEFAULT_SSE_FIRST_BYTE_TIMEOUT_MS)
+          sawFirstEvent ? eventIdleTimeoutMs : firstEventTimeoutMs
         )
       }
       const { done, value } = await Promise.race([

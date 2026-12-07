@@ -45,7 +45,11 @@ import { registerComposer } from './composerAnchor.js'
 import { ensureApiKey } from '../settings/settingsDialogState.js'
 // v1.40.0 Auth Gate：Gemo Cloud 默认通道以 Firebase token 鉴权 —— 发送 / 语音转写
 // 等即时消耗通道的动作必须已登录（未登录 → 打开登录窗并返回 false）。
+// v1.57.3：闸门收窄为「仅 Gemo Cloud 通道需要登录」（cloudChannelActive）——
+// BYOK 服务商自带 Key，登出即可用；旧的无条件闸门让自定义通道的未登录
+// 用户按发送只会被打开登录窗（发送按钮看似失灵）。
 import { ensureSignedIn } from '../../services/auth/store.js'
+import { cloudChannelActive } from '../../services/providers/store.js'
 // v1.42.0（用户命令）：发送框内的 ModelSelector 已拆除 —— 会话头部右上角的
 // ModelSelectorTop 是唯一的模型选择器（Welcome 新对话页右上角也挂同一枚）。
 // components/settings/ModelSelector.tsx 保留在代码库中备用，仅不再挂载。
@@ -345,7 +349,8 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
     // v1.40.0 Auth Gate（「消息发不出去」根因修复）：Gemo Cloud 的 apiKey 就是
     // Firebase ID token —— 未登录时恒为空，请求注定失败且界面毫无反馈。
     // 未登录 → 打开登录窗 + 明确报错，绝不静默吞掉；输入 / 草稿 / 附件不受影响。
-    if (!ensureSignedIn()) {
+    // v1.57.3：仅 Gemo Cloud 通道需要登录（BYOK 通道登出即可用）。
+    if (cloudChannelActive() && !ensureSignedIn()) {
       showToast({ key: 'authNeedToSignIn', type: 'error' })
       return
     }
@@ -679,7 +684,8 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
                 }
                 // v1.40.0 Auth Gate：转写请求与发送共用同一通道（Gemo Cloud 需要
                 // Firebase token）—— 未登录不开录音：打开登录窗 + 明确提示。
-                if (!ensureSignedIn()) {
+                // v1.57.3：仅 Gemo Cloud 通道需要登录（BYOK 通道登出即可用）。
+                if (cloudChannelActive() && !ensureSignedIn()) {
                   showToast({ key: 'authNeedToSignIn', type: 'error' })
                   return
                 }

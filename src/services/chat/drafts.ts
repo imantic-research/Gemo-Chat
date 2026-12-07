@@ -144,6 +144,25 @@ const readStoredNewChatAgent = (): boolean => {
   }
 }
 
+/**
+ * v1.57.3（جذر المشكلة الأولى · الجزء الثاني — «بالرغم أني اخترت وضع الشات…»）：
+ * قراءة الاختيار الصريح المخزَّن لمحرك «المحادثة الجديدة» كما هو —
+ * 'agent' | 'chat' | null (null = لم يلمس المستخدم المبدّل إطلاقًا).
+ * readStoredNewChatAgent كان يطوي 'chat' إلى false — فكان send.ts ينشئ الجلسة
+ * بوضع 'auto' ويترك المصنّف الحتمي يعيد فتح خطّ الوكيل لطلبات فيها فعل، رغم
+ * أن الكبسولة تقول Chat. الآن الاختيار الصريح ينتقل بكامل قيمته إلى الجلسة
+ * الجديدة عند أول إرسال (chat = chat، agent = agent)، والمصنّف يعمل فقط
+ * لمن لم يختر (null → 'auto').
+ */
+export const readStoredNewChatEngine = (): 'agent' | 'chat' | null => {
+  try {
+    const stored = localStorage.getItem(NEW_CHAT_AGENT_KEY)
+    return stored === 'agent' || stored === 'chat' ? stored : null
+  } catch {
+    return null
+  }
+}
+
 const storeNewChatAgent = (agent: boolean) => {
   try {
     localStorage.setItem(NEW_CHAT_AGENT_KEY, agent ? 'agent' : 'chat')

@@ -28,6 +28,8 @@ const logRequest = (body) => {
 
 let toolsRound = 0
 let subagentRound = 0
+// v1.57.3: slow-first-token simulation flag (consumed once)
+let slowFirstUsed = false
 // v1.23.0: عدّادات السيناريوهات الجديدة (لكل دور على حدة)
 const subagentRounds = new Map()
 let depth1Round = 0
@@ -129,6 +131,7 @@ const server = http.createServer(async (req, res) => {
 
   if (req.url.includes('/chat/completions')) {
     const body = await readBody(req)
+    logRequest(body)
     const hasTools = Array.isArray(body.tools) && body.tools.length > 0
 
     // Non-streaming requests (stream: false, e.g. plan generation via completeText):
@@ -537,6 +540,21 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (toolsRound === 1) {
+      // v1.57.3 (user screenshot «Stream hung … nothing actionable for 25s»):
+      // MOCK_SLOW_FIRST=1 — the first tools-request keeps sending keep-alive
+      // pings (bytes alive) but NO real event for MOCK_SLOW_FIRST_MS (default
+      // 28s). Under the old pre-first-event window (min(45s,25s)=25s) this was
+      // cut with the event-stall card; under the new layered windows (first
+      // event 120s) it must complete normally.
+      if (process.env.MOCK_SLOW_FIRST === '1' && !slowFirstUsed) {
+        slowFirstUsed = true
+        const total = Number(process.env.MOCK_SLOW_FIRST_MS ?? 28_000)
+        const until = Date.now() + total
+        while (Date.now() < until) {
+          res.write(': ping keep-alive\n\n')
+          await new Promise((resolve) => setTimeout(resolve, 500))
+        }
+      }
       if (process.env.MOCK_REASONING === '1') {
         await streamReasoning(res, reasoningRound1)
       }
@@ -595,4 +613,5 @@ const server = http.createServer(async (req, res) => {
   res.end('not found')
 })
 
-server.listen(8788, '127.0.0.1', () => console.log('mock provider on http://127.0.0.1:8788/v1'))
+const MOCK_PORT = Number(process.env.MOCK_PORT ?? 8788)
+server.listen(MOCK_PORT, '127.0.0.1', () => console.log(`mock provider on http://127.0.0.1:${MOCK_PORT}/v1`))

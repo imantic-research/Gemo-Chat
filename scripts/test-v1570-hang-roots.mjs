@@ -75,11 +75,14 @@ const withTimeout = (promise, ms, label) => Promise.race([
 console.log('\n── H1 — event-stall: bytes alive, zero real events ──')
 {
   // `: ping` كل 40ms — البايتات تحيي مؤقّت الخمول القديم لكن لا أحداث حقيقية أبدًا
+  // v1.57.3: نافذة ما قبل أول حدث صارت معاملًا مستقلًا (السادس) — نمرّر WINDOW
+  // صراحةً كي يبقى الاختبار سريعًا (الافتراضي الصناعي الآن 120s لصالح التفكير الصحي).
   const events = readServerSentEvents(
     streamOf([], { keepAliveMs: 40, keepAliveChunk: ': ping\n\n' }),
     undefined,
     60_000,
     undefined,
+    WINDOW,
     WINDOW
   )
   const outcome = await withTimeout(
@@ -167,6 +170,43 @@ console.log('\n── H4 — decoding parity (UTF-8 split, CRLF, multi-line data
   check('split UTF-8 event decoded once', collected.length === 1 && JSON.parse(collected[0].data).text === arabic)
   const crlf = collected.length
   check('generator terminates cleanly on close', crlf === 1)
+}
+
+// ---------- H5 — v1.57.3: التفكير الصحي قبل أول حدث لا يُقتل عند 25s ----------
+console.log('\n── H5 — healthy thinking before first event survives the old 25s window ──')
+{
+  // الواقع الذي قصّه المستخدم: keep-alive يتدفق + الموديل يفكّر 40s قبل أول توكن.
+  // تحت الافتراضيات الجديدة (أول حدث = 120s) يجب أن يمرّ التدفق بسلام — نحاكيه
+  // بنوافذ حقيقية (لا WINDOW) وتيار pings لثانيتين ثم أحداث حقيقية.
+  const parts = []
+  for (let index = 0; index < 50; index += 1) {
+    parts.push(': ping\n\n')
+  }
+  for (let index = 0; index < 6; index += 1) {
+    parts.push(`data: {"n":${index}}\n\n`)
+  }
+  const collected = []
+  let errored = null
+  try {
+    for await (const event of readServerSentEvents(
+      streamOf(parts, { delayMs: 40 }),
+      undefined,
+      60_000,
+      undefined,
+      45_000,
+      120_000
+    )) {
+      collected.push(event)
+    }
+  } catch (error) {
+    errored = error
+  }
+  check('ping-heavy stream with delayed first event completes', collected.length === 6, `got ${collected.length}`)
+  check('no pre-first-event cut under default 120s window', errored === null, errored ? String(errored?.message).slice(0, 90) : '')
+  const { DEFAULT_SSE_FIRST_EVENT_TIMEOUT_MS, DEFAULT_SSE_EVENT_IDLE_TIMEOUT_MS } =
+    await import('file:///tmp/gemo-unit/services/api/sse.js')
+  check('pre-first-event default is generous (>=120s)', DEFAULT_SSE_FIRST_EVENT_TIMEOUT_MS >= 120_000, String(DEFAULT_SSE_FIRST_EVENT_TIMEOUT_MS))
+  check('mid-generation event window unchanged (45s)', DEFAULT_SSE_EVENT_IDLE_TIMEOUT_MS === 45_000, String(DEFAULT_SSE_EVENT_IDLE_TIMEOUT_MS))
 }
 
 console.log(`\n=== v1.57.0 hang roots: ${passed} passed, ${failed} failed ===`)

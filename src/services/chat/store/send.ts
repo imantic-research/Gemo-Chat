@@ -1,6 +1,6 @@
 import { createId } from '../../../utils/id.js'
 import { appendBranch, getVisibleMessages } from '../branches.js'
-import { carryDraftFlags, clearSentDraft, getDraft, prepareDraftMessage } from '../drafts.js'
+import { carryDraftFlags, clearSentDraft, getDraft, prepareDraftMessage, readStoredNewChatEngine } from '../drafts.js'
 // v1.22.0：流式运行中的发送 → 排队（回合并入后自动发出）
 import { enqueueQueuedSend, setQueuedSendFlusher } from './sendQueue.js'
 import { pruneSentUploads, useUploads } from '../../attachments.js'
@@ -36,6 +36,7 @@ import { getEngineSettings } from '../../agent/engineSettings.js'
 import { startBackgroundTask } from '../../agent/backgroundRunner.js'
 import { showToast } from '../../../components/base/toastState.js'
 import { ensureSignedIn } from '../../auth/store.js'
+import { cloudChannelActive } from '../../providers/store.js'
 /**
  * 注入一条用户消息并生成回答（Plan Mode 执行步骤用；不经草稿）。
  * 返回新建回复的 id；无法发送时返回 null。skipPlan：计划执行步骤 —— 不再重复规划。
@@ -304,7 +305,17 @@ export const sendMessage = (
       // （null 草稿里的 agent / plan）是用户看得见的手动状态，首条消息如实移植。
       // v1.53.0 محرك واحد: الجلسات الجديدة 'auto' — القرار لكل طلب من نصّه
       // (engineRouting.classifyEngineIntent). لا يوجد زر وضع في الواجهة.
-      mode: options?.forceMode ?? (draftState.agent ? 'agent' : 'auto'),
+      // v1.57.3（جذر المشكلة الأولى — أمر المستخدم «بالرغم أني اخترت وضع الشات،
+      // استخدم حركة متاع الأجينت»): الاختيار الصريح للكبسولة ينتقل إلى الجلسة
+      // الجديدة بكامل قيمته. storeNewChatAgent يخزّن 'agent'|'chat' عند كل لمسة
+      // — readStoredNewChatAgent كان يطوي 'chat' إلى false فتُنشأ الجلسة 'auto'
+      // ويُترك المصنّف يفتح خطّ الوكيل لأي طلب فيه فعل. الآن: agent=true → 'agent'،
+      // لمسة Chat صريحة → 'chat'، لم يلمس المستخدم شيئًا (null) → 'auto' بتصنيفه
+      // الموحّد كما هو. المسار واحد: قرار الجولة الوحيد يبقى resolveEngineForTurn،
+      // وهذه القيمة تدخل إليه كوضع جلسة مُحترَم لا كتجاهل.
+      mode:
+        options?.forceMode ??
+        (draftState.agent ? 'agent' : readStoredNewChatEngine() === 'chat' ? 'chat' : 'auto'),
       plan: draftState.plan || undefined,
       // v1.0.7：显式 agentId（专家机组启动）优先；Agent 开关的新会话一律记名队长 gemo ——
       // 旧实现 forceMode 下硬写 'gemo'，任何专家启动后跑的都是队长（机组选择形同虚设）
@@ -586,7 +597,8 @@ export const retryUpload = (sessionId: string, messageId: string) => {
 // 空 ID token 撞 401 —— 打开登录窗，草稿原样保留（enqueue 从不消费草稿），
 // 登录后用户手动重发；静默吞发是「看起来发了其实没发」的同类信任 bug。
 setQueuedSendFlusher((sessionId) => {
-  if (!ensureSignedIn()) {
+  // v1.57.3：与 Composer 同闸收窄 —— 仅 Gemo Cloud 通道需要登录（BYOK 免登）
+  if (cloudChannelActive() && !ensureSignedIn()) {
     showToast({ key: 'authNeedToSignIn', type: 'error' })
     return
   }

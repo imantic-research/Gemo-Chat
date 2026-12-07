@@ -131,9 +131,19 @@ export const classifyEngineIntent = (text: string): EngineIntent => {
 
 /**
  * قرار الجولة الوحيد:
- * 1. override صريح (مدخل 3D / deep research / @agent) يفوز؛
- * 2. جلسة مثبّتة على agent (مدخلات صريحة قديمة) تبقى agent؛
- * 3. غير ذلك: تصنيف نص الطلب — لا يوجد اختيار مسبق في الواجهة.
+ * 1. override صريح (مدخل 3D / deep research / @agent / options.engine) يفوز؛
+ * 2. أمر صريح كتبه المستخدم بنفسه في نص الرسالة (@agent / @tools / @3d) يفوز —
+ *    فعل هذه الجولة الصريح أقوى من ثبات الجلسة؛
+ * 3. الجلسة المثبّتة على 'agent' تبقى agent؛
+ * 4. **v1.57.3 (جذر المشكلة الأولى — أمر المستخدم «بالرغم أني اخترت وضع الشات،
+ *    استخدم حركة متاع الأجينت متاع الورك»): الجلسة المثبّتة على 'chat' تُحترم
+ *    حرفيًا — chat يعني chat.** v1.53.0 كان يعيد تصنيف نص الطلب فوق اختيار
+ *    المستخدم الصريح (حتى الجلسات القديمة 'chat')، فكان الزر يقول Chat بينما
+ *    المصنّف الحتمي يفتح خطّ الوكيل لأي طلب فيه فعل (Build me a website…).
+ *    الكبسولة في الواجهة تقرأ نفس session.mode — الآن المحرك والواجهة كلاهما
+ *    يطيعان الاختيار نفسه (مصدر حقيقة واحد، مسار قرار واحد). المصنّف يقرّر فقط
+ *    للجلسات 'auto' / بلا وضع — حيث لم يختر المستخدم شيئًا صراحةً.
+ * 5. غير ذلك: تصنيف نص الطلب.
  */
 export const resolveEngineForTurn = (
   sessionMode: 'chat' | 'agent' | 'auto' | undefined,
@@ -147,11 +157,15 @@ export const resolveEngineForTurn = (
   if (override === 'chat') {
     return 'chat'
   }
+  if (EXPLICIT_AGENT_COMMAND.test(text.trim())) {
+    return 'agent'
+  }
   if (sessionMode === 'agent') {
     return 'agent'
   }
-  if (EXPLICIT_AGENT_COMMAND.test(text.trim())) {
-    return 'agent'
+  // v1.57.3: الاختيار الصريح للمستخدم (زر Chat) يفوز على المصنّف — لا إعادة تخمين
+  if (sessionMode === 'chat') {
+    return 'chat'
   }
   return classifyEngineIntent(text).mode
 }

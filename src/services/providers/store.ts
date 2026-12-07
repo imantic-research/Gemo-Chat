@@ -351,6 +351,17 @@ export const getActiveProvider = (): Provider =>
   builtinProviders()[0]
 
 /**
+ * v1.57.3（发送/录音闸门的唯一真相）：只有 Gemo Cloud 通道需要登录 ——
+ * 它的 apiKey 就是 Firebase ID token（未登录恒为空，请求注定失败）。
+ * BYOK 服务商（用户自带 Key）登出即可用 —— 旧实现把闸门套在所有通道上，
+ * 自定义通道的未登录用户按发送只会被打开登录窗（发送按钮看似失灵）。
+ * 登录需求随通道而变，这一个函数是唯一判定点（ChatInput 发送/录音、
+ * send.ts 排队 flusher 共用），绝不散落三处各自猜测。
+ */
+export const cloudChannelActive = (): boolean =>
+  getActiveProvider().id === GEMO_CLOUD_PROVIDER_ID
+
+/**
  * 请求上下文：DeepSeek 服务取 settings.apiKey，其余取各自记录的 Key。
  * 供聊天、验证、测试等调用方统一使用。
  */
