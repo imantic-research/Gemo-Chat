@@ -3414,18 +3414,23 @@ export const streamReply = async (sessionId: string, initial: AssistantMessage, 
                     // 不被打扰；同一画布后续写入继续走 syncArtifactFileVersion（尊重草稿）。
                     const artifactsState = await import('../../../components/artifacts/artifactsPanelState.js')
                     const lowerName = result.fileBlock!.name.toLowerCase()
+                    // v1.58.0（用户命令 «اعمل ملف md … يفتح preview»）：markdown 交付
+                    // 与 html/svg 同一实时预览待遇 —— 画布直接渲染成品文档（应用内
+                    // Markdown 渲染器），不再只给 code 视图。
                     const previewKind = lowerName.endsWith('.svg')
                       ? ('svg' as const)
                       : lowerName.endsWith('.html') || lowerName.endsWith('.htm')
                         ? ('html' as const)
-                        : null
+                        : lowerName.endsWith('.md') || lowerName.endsWith('.markdown')
+                          ? ('markdown' as const)
+                          : null
                     if (previewKind) {
                       const entryKey = `tracker-${sessionId}/${result.fileBlock!.name}`
                       const canvasState = artifactsState.useArtifactsPanel.getState()
                       if (canvasState.artifact?.entry !== entryKey) {
                         artifactsState.openLiveArtifact(entryKey, {
                           kind: previewKind,
-                          language: result.fileBlock!.language || (previewKind === 'svg' ? 'svg' : 'html'),
+                          language: result.fileBlock!.language || (previewKind === 'svg' ? 'svg' : previewKind === 'markdown' ? 'md' : 'html'),
                           code: liveContent,
                         })
                       } else {

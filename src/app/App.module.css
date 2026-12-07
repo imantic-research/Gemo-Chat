@@ -46,23 +46,18 @@
 
 .bgLayerGradient {
   inset: -20%;
-  /* v1.50.0（用户截图 «تكتمل الوان background مع صفحه كامله» 根修）：
-   * 顶带 42% → 58%、底反射 30% → 42% —— 洗色不再只染上下两道「短带」，
-   * 而是覆盖整幅画布的大半，四角由 glow 层补足 → 颜色与整页真正连成一体，
-   * 不再出现「中间一大块原始底色」的断层。 */
-  background-image:
-    linear-gradient(
-      180deg,
-      color-mix(in srgb, var(--dsw-alias-brand-primary) var(--gemo-bg-accent-wash), transparent) 0%,
-      color-mix(in srgb, var(--dsw-alias-brand-primary) calc(var(--gemo-bg-accent-wash) * 0.55), transparent) 34%,
-      transparent 58%
-    ),
-    linear-gradient(
-      0deg,
-      color-mix(in srgb, var(--dsw-alias-brand-primary) calc(var(--gemo-bg-accent-wash) / 2), transparent) 0%,
-      color-mix(in srgb, var(--dsw-alias-brand-primary) calc(var(--gemo-bg-accent-wash) / 3.2), transparent) 22%,
-      transparent 42%
-    );
+  /* v1.58.0（用户暗色实测 «شوف كيف تبع سوده تلك» 根修）：旧的双段渐变只覆盖
+   * 顶部 0–58% + 底部倒影 42% —— 中段大片透明回落到近黑的 bluish-950，
+   * 暗色主题下整个画布读作「一坨黑」。现在：**全幅连续水洗** —— 四段渐变
+   * 从顶到底永不断档（中段仍有呼吸的减淡，但不再是透明黑洞），强度仍走
+   * 主题变量（浅 22% / 深 38%），随 accent 换色自动跟随。 */
+  background-image: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--dsw-alias-brand-primary) var(--gemo-bg-accent-wash), transparent) 0%,
+    color-mix(in srgb, var(--dsw-alias-brand-primary) calc(var(--gemo-bg-accent-wash) * 0.82), transparent) 26%,
+    color-mix(in srgb, var(--dsw-alias-brand-primary) calc(var(--gemo-bg-accent-wash) * 0.55), transparent) 58%,
+    color-mix(in srgb, var(--dsw-alias-brand-primary) calc(var(--gemo-bg-accent-wash) * 0.78), transparent) 100%
+  );
   animation: bgGradientDrift 26s ease-in-out infinite;
 }
 

@@ -204,10 +204,10 @@ body {
 }
 
 body[data-ds-dark-theme] {
-  /* v1.48.7：暗色主题的 Background 强度档 —— 深底需要更强才可见（16/18% → 30/34%），
-     叠层永远在内容之下，文字对比度不受伤 */
-  --gemo-bg-accent-wash: 30%;
-  --gemo-bg-accent-glow: 34%;
+  /* v1.58.0（用户暗色实测 «سوده» 根修）：深底水洗再提一档（30/34% → 38/42%）
+     —— 深底需要明显更强的品牌水洗才不读作黑色；叠层永远在内容之下 */
+  --gemo-bg-accent-wash: 38%;
+  --gemo-bg-accent-glow: 42%;
   --dsw-alias-bg-base: var(--dsw-static-neutral-bluish-950);
   /* v9.5：暗色弹层抬升底（比画布略亮一档，浮层可辨） */
   --dsw-alias-bg-elevated: var(--dsw-static-neutral-bluish-900);
