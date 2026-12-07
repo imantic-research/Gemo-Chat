@@ -121,12 +121,15 @@ const UPLOAD_ICON = Upload
 
 export const PlusToolsPopover = ({
   anchor,
+  box,
   closing = false,
   onUpload,
   onSelectTool,
   onClose,
 }: {
   anchor: React.RefObject<HTMLButtonElement | null>
+  /** v1.55.0（用户规格）：输入框本体 —— 菜单与它同宽、同左缘，紧贴其上缘 */
+  box?: React.RefObject<HTMLElement | null>
   closing?: boolean
   onUpload: () => void
   onSelectTool: (tool: ComposerTool) => void
@@ -138,7 +141,16 @@ export const PlusToolsPopover = ({
   // position 恒为 null，浮层掉到 body 静态位置（用户拍下的「开错位置」根因）。
   const { floatingRef, position } = useAnchoredPosition<HTMLButtonElement, HTMLDivElement>(
     true,
-    { anchor, side: 'top', align: 'start', offset: 8, maxHeight: 380, minSpace: 220 }
+    {
+      anchor,
+      side: 'top',
+      align: 'start',
+      offset: 8,
+      maxHeight: 380,
+      minSpace: 220,
+      matchAnchorWidth: true,
+      widthFrom: box,
+    }
   )
   useDismiss(true, [anchor, floatingRef], onClose, { captureEscape: true })
 
@@ -309,7 +321,7 @@ export const ToolsPalette = ({
 }: {
   tools: ComposerTool[]
   activeIndex: number
-  position: { bottom: number; left: number } | null
+  position: { bottom: number; left: number; width?: number } | null
   closing?: boolean
   onHover: (index: number) => void
   onSelect: (tool: ComposerTool) => void
@@ -325,7 +337,7 @@ export const ToolsPalette = ({
     <div
       ref={paletteRef}
       className={clsx(styles.palette, closing && styles.paletteClosing)}
-      style={{ left: position.left, bottom: position.bottom }}
+      style={{ left: position.left, bottom: position.bottom, width: position.width }}
       role="listbox"
       aria-label="@"
     >

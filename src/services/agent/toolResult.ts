@@ -170,6 +170,40 @@ export const toUnifiedResult = (
   }
 }
 
+/**
+ * v1.55.0（عقد نتيجة الأداة الموحّد v2）：每件工具（内置 / إضافة / MCP / فرعي）
+ * يُرجع للمحرك مظروفًا واحدًا ثابت الحقول — ok / summary / artifact / ms / tokens —
+ * بغضّ النظر عن شكل المخرَج الخاص بالأداة. هذا سطر JSON واحد يسبق النص الأصلي:
+ *  - ok: نجاح حقيقي (status === 'success')؛ لا يُستنتج من نص.
+ *  - summary: سطر العرض الزمني (نفس ما يراه المستخدم).
+ *  - artifact: اسم الملف المُسلَّم إن وُجد (وإلا null).
+ *  - ms: زمن التنفيذ الفعلي المقاس في المحرك (0 عندما لا يُقاس).
+ *  - tokens: تقدير تكلفة ما عاد إلى النموذج (نفس وحدة تقدير السياق).
+ * طبقة إضافية فقط: رأس `[tool:… status:…]` يبقى كما هو (كل المستهلكين الحاليين
+ * وضغط السياق يقرأونه)، فلا يتغيّر أي عقد قائم.
+ */
+export type ToolEnvelopeV2 = {
+  ok: boolean
+  summary: string
+  artifact: string | null
+  ms: number
+  tokens: number
+}
+
+/** تقدير Tokens بنفس تقريب المحرك (4 أحرف/توكن) — بلا تبعية على مقسّم المزوّد */
+const estimateToolTokens = (text: string): number => (text.length === 0 ? 0 : Math.ceil(text.length / 4))
+
+export const toToolEnvelopeV2 = (result: UnifiedToolResult, body = ''): ToolEnvelopeV2 => {
+  const file = result.data?.file as { name?: string } | undefined
+  return {
+    ok: result.status === 'success',
+    summary: result.summary,
+    artifact: file?.name ?? null,
+    ms: Math.max(0, Math.round(result.meta.durationMs ?? 0)),
+    tokens: estimateToolTokens(body) + estimateToolTokens(result.summary),
+  }
+}
+
 /** 统一结构 → 回传模型的文本（稳定格式，便于模型解析与 Stage 09/10 消费） */
 export const serializeForModel = (result: UnifiedToolResult): string => {
   const head = `[tool:${result.meta.tool} status:${result.status}]`
@@ -181,8 +215,9 @@ export const serializeForModel = (result: UnifiedToolResult): string => {
   if (result.status === 'success') {
     const file = result.data?.file as { name: string } | undefined
     const tail = file ? ` (delivered file: ${file.name})` : ''
-    return `${head}${tail}\n${output}`
+    return `${head}${tail}\n${JSON.stringify(toToolEnvelopeV2(result, output))}\n${output}`
   }
   const reason = result.error?.reason ? ` reason:${result.error.reason}` : ''
-  return `${head}${reason}\n${result.error?.message ?? 'tool failed'}`
+  const failure = result.error?.message ?? 'tool failed'
+  return `${head}${reason}\n${JSON.stringify(toToolEnvelopeV2(result, failure))}\n${failure}`
 }

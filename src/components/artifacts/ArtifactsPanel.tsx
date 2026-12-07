@@ -6,7 +6,7 @@ import {
   IconCodeOutline16,
   IconCopyOutline16,
   IconDownloadOutline16,
-  IconEyeOutline16,
+  IconEditOutline16,
   IconRefreshOutline16,
   IconRightUpOutline14,
 } from '../base/icons.js'
@@ -269,21 +269,18 @@ export const ArtifactsPanel = () => {
           <span className={styles.fileName}>{fileName}</span>
         </div>
         <div className={styles.titleRow}>
-          <div className={styles.tabs} role="tablist" aria-label={t('artifactPanelTitle')}>
-            <button type="button" role="tab" aria-selected={tab === 'preview'} className={styles.tab} onClick={() => setTab('preview')}>
-              <span className={styles.tabIcon}><IconEyeOutline16 /></span>
-              {t('artifactTabPreview')}
-            </button>
-            <button type="button" role="tab" aria-selected={tab === 'edit'} className={styles.tab} onClick={() => setTab('edit')}>
-              <span className={styles.tabIcon}><IconCodeOutline16 /></span>
-              {t('artifactTabEdit')}
-            </button>
-            <button type="button" role="tab" aria-selected={tab === 'code'} className={styles.tab} onClick={() => setTab('code')}>
-              <span className={styles.tabIcon}><IconCodeOutline16 /></span>
-              {t('artifactTabCode')}
-            </button>
-          </div>
+          {/* v1.55.0（参考图 · دقة）：单一工具栏 —— 旧三段式标签组（Preview / Edit /
+              Code）整体退役；编辑改为图标钮，代码 ⇄ 预览由右侧 <> 一键切换。
+              头部只有文件名 + 图标行，与参考图一致。 */}
           <div className={styles.actions}>
+            <IconButton
+              icon={<IconEditOutline16 />}
+              tooltip={t('artifactTabEdit')}
+              tooltipPlacement="bottom"
+              aria-label={t('artifactTabEdit')}
+              aria-pressed={tab === 'edit'}
+              onClick={() => setTab(tab === 'edit' ? 'preview' : 'edit')}
+            />
             {/* v1.54.0：代码开关（参考图右侧 <> 图标）—— 预览 ⇄ 代码一键切换 */}
             <IconButton
               icon={<IconCodeOutline16 />}

@@ -127,7 +127,9 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
   const caretMarkerRef = useRef<HTMLSpanElement>(null)
   const composerRef = useRef<HTMLDivElement>(null)
   const [caret, setCaret] = useState(0)
-  const [palettePos, setPalettePos] = useState<{ bottom: number; left: number } | null>(null)
+  const [palettePos, setPalettePos] = useState<{ bottom: number; left: number; width?: number } | null>(
+    null
+  )
   // v1.41.0：pluginOpen / PluginToolsPopover 已随 Apps & Plugins 系统移除
   // IME 组合期（中文等）：textarea 恢复实色并隐藏着色层，避免同位置双重绘制
   const [composing, setComposing] = useState(false)
@@ -151,7 +153,7 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
   // v9.6.4 退场动画：关闭时面板保持挂载 170ms 播完云雾反向再卸载；
   // 期间沿用最后一次的位置与工具列表（选中工具会立即改写文本，不能跟着变空）
   const [palettePhase, setPalettePhase] = useState<'closed' | 'open' | 'closing'>('closed')
-  const lastPalettePos = useRef<{ bottom: number; left: number } | null>(null)
+  const lastPalettePos = useRef<{ bottom: number; left: number; width?: number } | null>(null)
   const lastPaletteTools = useRef<ComposerTool[]>([])
   if (paletteVisible) {
     lastPaletteTools.current = mentionTools
@@ -179,15 +181,19 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
       setPalettePos(null)
       return
     }
-    const rect = marker.getBoundingClientRect()
-    const mirrorRect = mirror.getBoundingClientRect()
-    const PALETTE_WIDTH = 320
-    const left = Math.min(
-      Math.max(rect.left - 10, 12),
-      Math.max(12, window.innerWidth - PALETTE_WIDTH - 12)
+    // v1.55.0（用户规格 «صندوق نفس مقاس صندوق ارسال» · إصلاح فتح @ بدقة）：
+    // 面板 = 输入框本体的延伸：同宽、同左缘、紧贴其上缘 8px。旧实现用固定的
+    // 320px 宽度 + `Math.max(..., 260)` 的底距下限 —— 输入框靠近视口底部时面板
+    // 被强行推到 260px 之外（悬空/压住正文），窄屏上又溢出右缘。现在全部以
+    // composerRef 的真实盒子为准，并被夹在视口内。
+    const box = composerRef.current?.getBoundingClientRect()
+    const width = Math.round(box?.width ?? 320)
+    const left = Math.max(
+      8,
+      Math.min(box ? box.left : marker.getBoundingClientRect().left, window.innerWidth - width - 8)
     )
-    const bottom = Math.max(window.innerHeight - mirrorRect.top + 6, 260)
-    setPalettePos({ bottom, left })
+    const bottom = Math.max(8, window.innerHeight - (box ? box.top : marker.getBoundingClientRect().top) + 8)
+    setPalettePos({ bottom, left, width })
   }, [paletteVisible, text, caret])
 
   /** v9.6.4 选中工具：@ 片段（含筛选文字）从正文删除，不把工具名写进文本 ——
@@ -574,6 +580,7 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
       {plusPhase !== 'closed' ? (
         <PlusToolsPopover
           anchor={plusButtonRef}
+          box={composerRef}
           closing={plusPhase === 'closing'}
           onUpload={() => {
             if (!useChatStore.getState().importingHistory && ensureApiKey()) {

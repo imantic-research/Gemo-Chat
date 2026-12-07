@@ -446,6 +446,38 @@ export const streamReply = async (sessionId: string, initial: AssistantMessage, 
     flush()
   }
 
+  /**
+   * v1.55.0（用户投诉 · «يعلق ما يظهر أنه يشتغل ثم يقول كمل» — إصلاح جذري）：
+   * نبضة حياة لمرحلة التنفيذ. الأداة الطويلة (preview_run حتى 56s، python_run,
+   * delegate_task, api_request) كانت تُترك بلا أي حدث واجهة بعد كتابة صفّها
+   * الأولي — المستخدم يرى «Generating response…» ثابتة لدقيقة ونصف ثم يقفز
+   * كل شيء مكتملًا. الآن مرحلة tool_execution تُحدَّث كل ثانيةين بالزمن المنقضي
+   * الحقيقي (لا تقدّم مزيّف، لا خطوات وهمية) فيبقى العنوان حيًّا ويُثبت أن العمل
+   * مستمر. تُوقف النبضة عند أول حالة نهائية (نجاح/فشل/استثناء).
+   */
+  const startStageHeartbeat = (id: string, label: string): (() => void) => {
+    if (!id) {
+      return () => {}
+    }
+    const startedAt = Date.now()
+    const timer = globalThis.setInterval(() => {
+      if (controller.signal.aborted) {
+        return
+      }
+      const seconds = Math.round((Date.now() - startedAt) / 1000)
+      reply = {
+        ...reply,
+        blocks: reply.blocks.map((block) =>
+          block.type === 'agent_stage' && block.id === id && block.status === 'active'
+            ? { ...block, detail: `${label} · ${seconds}s` }
+            : block
+        ),
+      }
+      flush()
+    }, 2000)
+    return () => globalThis.clearInterval(timer)
+  }
+
   /** Dynamic Step Budget：按任务复杂度分配 16–64 步（关闭则固定 32） */
   const engineSettings = useEngineSettings.getState()
   const computeStepBudget = (): number => {
@@ -2529,6 +2561,7 @@ export const streamReply = async (sessionId: string, initial: AssistantMessage, 
                 return
               }
               let execStageId: string | undefined
+              let stopStageHeartbeat: (() => void) | undefined
               try {
                 const name = call.name as AgentToolName
               // v9.7.3：代理主动学习标记（memory_save / skill_save 执行过 → 完成时引擎不再补档案）
@@ -2749,6 +2782,7 @@ export const streamReply = async (sessionId: string, initial: AssistantMessage, 
               // v9.6.2 事件顺序修正：阶段事件先于步骤卡写入 —— 时间线里 Tool Execution
               // 阶段行在前、工具卡作为其执行细节紧随其后（工具不再是阶段的父容器）。
               execStageId = emitStage('tool_execution', name)
+              stopStageHeartbeat = startStageHeartbeat(execStageId, name)
               // v1.20.0 执行登记（发现 vs 执行分析的单一真源）：只有真正获得执行权的
               // 调用才入列 —— 被拒/未执行的调用绝不计入（「可用 ≠ 成功」同一诚实口径）
               executedTools.push(name)
@@ -3068,6 +3102,7 @@ export const streamReply = async (sessionId: string, initial: AssistantMessage, 
                   flush()
                 }
               }
+              stopStageHeartbeat?.()
               settleStage(execStageId, result.ok ? 'done' : 'failed', result.summary)
               // v1.18.0 التوصيل الحي (2/5 · tool): نتيجة الأداة الحقيقية (ok + زمن التنفيذ الفعلي)
               // — الرفض قبل التنفيذ (صلاحيات/تحقق/إلغاء) لا يمر من هنا أبدًا
@@ -3310,6 +3345,8 @@ export const streamReply = async (sessionId: string, initial: AssistantMessage, 
               const unified = toUnifiedResult(result, {
                 tool: name,
                 callId: call.id,
+                // v1.55.0（عقد v2）：زمن التنفيذ الحقيقي يدخل المظروف الموحّد
+                durationMs: Date.now() - execStartedAt,
                 origin: isPluginToolName(name) ? 'plugin' : isDynamicToolName(name) ? 'mcp' : 'builtin',
                 issues: evaluationIssues ?? undefined,
               })
@@ -3362,6 +3399,7 @@ export const streamReply = async (sessionId: string, initial: AssistantMessage, 
                 // 能走到这里说明信封内某层（执行后处理 / 交付登记 / 检查点 / 评估）
                 // 意外抛错且尚未回执配对结果 —— 按真实错误文本落定为诚实失败结果，
                 // 并把已开启的 Tool Execution 阶段如实落定。绝不外抛击穿批次。
+                stopStageHeartbeat?.()
                 if (execStageId !== undefined) {
                   settleStage(
                     execStageId,

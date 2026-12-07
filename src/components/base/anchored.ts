@@ -77,6 +77,13 @@ export type AnchoredOptions = {
    * 旧位置绘制一帧再回弹，所以需要这个同步入口。
    */
   measureKey?: unknown
+  /**
+   * v1.55.0（用户规格）：浮层与锚点（或 widthFrom 元素）同宽，并与其左缘对齐 ——
+   * + 菜单 / @ 面板打开时就是输入框的延伸，而不是一块窄浮窗。
+   */
+  matchAnchorWidth?: boolean
+  /** 测量宽度的基准元素（给出时用它代替锚点做水平对齐与宽度） */
+  widthFrom?: RefObject<HTMLElement | null>
 }
 
 const clampLeft = (left: number, width: number) =>
@@ -126,6 +133,8 @@ export const useAnchoredPosition = <T extends HTMLElement, F extends HTMLElement
     minSpace = 160,
     measureFirstChild = false,
     measureKey,
+    matchAnchorWidth = false,
+    widthFrom,
   }: AnchoredOptions = {}
 ) => {
   // v1.22.3：外部锚点优先 —— 触发元素 ref 由调用方持有（+ 按钮 / 模式胶囊），
@@ -179,6 +188,19 @@ export const useAnchoredPosition = <T extends HTMLElement, F extends HTMLElement
       })
       return
     }
+    // v1.55.0：宽度基准（默认锚点）—— 宽度对齐必须在读取浮层尺寸之前落定，
+    // 否则测量到的是 CSS 里的旧宽度，水平收口会把浮层推离输入框。
+    let box = rect
+    const widthAnchor = widthFrom?.current
+    if (widthAnchor) {
+      const widthRect = widthAnchor.getBoundingClientRect()
+      if (widthRect.width > 0) {
+        box = widthRect
+      }
+    }
+    if (matchAnchorWidth && box.width > 0) {
+      floating.style.width = `${Math.round(box.width)}px`
+    }
     const spaceAbove = rect.top - offset - VIEWPORT_PADDING
     const spaceBelow = window.innerHeight - rect.bottom - offset - VIEWPORT_PADDING
 
@@ -188,8 +210,8 @@ export const useAnchoredPosition = <T extends HTMLElement, F extends HTMLElement
       const { width, height } = floating.getBoundingClientRect()
       const gap = Math.max(offset, 6)
       const baseRect = horizontalFrom?.current?.getBoundingClientRect()
-      const anchorLeft = baseRect ? baseRect.left : rect.left
-      const anchorRight = baseRect ? baseRect.right : rect.right
+      const anchorLeft = baseRect ? baseRect.left : box.left
+      const anchorRight = baseRect ? baseRect.right : box.right
       const spaceRight = window.innerWidth - anchorRight - gap - VIEWPORT_PADDING
       const spaceLeft = anchorLeft - gap - VIEWPORT_PADDING
       const preferRight = placement === 'right'
@@ -220,7 +242,7 @@ export const useAnchoredPosition = <T extends HTMLElement, F extends HTMLElement
       const resolved = resolveSide(spaceAbove, spaceBelow, side, height)
       applyPosition({
         top: resolved === 'top' ? rect.top - offset - height : rect.bottom + offset,
-        left: alignLeft(rect, width, align, alignOffset),
+        left: alignLeft(box, width, align, alignOffset),
       })
       return
     }
@@ -242,10 +264,24 @@ export const useAnchoredPosition = <T extends HTMLElement, F extends HTMLElement
         resolved === 'top'
           ? Math.max(VIEWPORT_PADDING, rect.top - offset - height)
           : rect.bottom + offset,
-      left: alignLeft(rect, width, align, alignOffset),
+      left: alignLeft(box, width, align, alignOffset),
       maxHeight: height,
     })
-  }, [align, alignOffset, applyPosition, floatingRef, getAnchor, horizontalFrom, maxHeight, minSpace, offset, placement, side])
+  }, [
+    align,
+    alignOffset,
+    applyPosition,
+    floatingRef,
+    getAnchor,
+    horizontalFrom,
+    matchAnchorWidth,
+    maxHeight,
+    minSpace,
+    offset,
+    placement,
+    side,
+    widthFrom,
+  ])
 
   // v1.22.4：同步最新测量闭包到 ref（0×0 重试路径用）
   updateRef.current = update
