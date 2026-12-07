@@ -36,6 +36,19 @@ const parseInteractiveSpecCached = (raw: string): InteractiveSpec | null => {
   return spec
 }
 
+/**
+ * v1.58.0（لقطة الإنتاج «Question UI ما تخرجش — JSON خام بدلها»）:
+ * النموذج يغلّف البطاقة بأي سور: gemo-interactive (العقد)، gemo_interactive،
+ * json، text، أو حتى سور عاري. كل هذه المسارات تُقرأ الآن كبطاقة تفاعلية —
+ * JSON سليم البنية لا يعود يظهر خامًا في الكود-بلوك. المسار الفعلي للنموذج
+ * في الإنتاج كان ```json بJSON سليم → CodeBlock عادي.
+ */
+const isInteractiveFenceLang = (lang: string | null | undefined): boolean =>
+  lang === INTERACTIVE_FENCE ||
+  lang?.replace(/_/g, '-') === INTERACTIVE_FENCE ||
+  lang?.startsWith('gemo-interactive') === true
+const INTERACTIVE_FALLBACK_LANGS = new Set(['json', 'text', 'tool', ''])
+
 const Html = memo(function Html({ value }: { value: string }) {
   if (/^<br\s*\/?>$/i.test(value)) {
     return <br />
@@ -233,19 +246,24 @@ const MarkdownBlockContentOrDefinitionContent = memo(
           // v1.0.8 Interactive Response Engine：gemo-interactive 围栏 → 原生交互卡片。
           // 流式中 JSON 未闭合时先给极轻的生成占位，闭合且合法即出卡（Streaming Card
           // Generation）；无消息上下文（预览等场景）或非法 JSON 回退普通代码块。
-          if (node.lang === INTERACTIVE_FENCE) {
-            // v1.1.0：解析结果按围栏原文缓存 —— 旧实现每次渲染重解析 JSON 并生成
-            // 新 spec 对象（memo(InteractiveCards) 恒失效，主题切换/每节流帧都白干）
-            const spec = parseInteractiveSpecCached(node.value)
+          // v1.58.0：卡片协议不再锁死单一围栏名 —— gemo_interactive / json / text /
+          // 无语言围栏里的合法卡片 JSON 都出原生卡（生产实测：模型包 ```json →
+          // 旧实现把 Question UI 降级成裸 JSON 代码块）。
+          {
+            const lang = node.lang ?? ''
+            const interactiveEligible = isInteractiveFenceLang(lang) || INTERACTIVE_FALLBACK_LANGS.has(lang)
+            const spec = interactiveEligible && node.value.trim().startsWith('{') ? parseInteractiveSpecCached(node.value) : null
             if (spec) {
               return <InteractiveCards key={index} spec={spec} loading={loading} />
             }
-            if (loading) {
-              return (
-                <div key={index} className="ds-markdown-interactive-pending">
-                  {node.value.trim().length > 0 ? '…' : ''}
-                </div>
-              )
+            if (isInteractiveFenceLang(lang)) {
+              if (loading) {
+                return (
+                  <div key={index} className="ds-markdown-interactive-pending">
+                    {node.value.trim().length > 0 ? '…' : ''}
+                  </div>
+                )
+              }
             }
           }
           return (

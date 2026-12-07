@@ -2027,7 +2027,9 @@ export const streamReply = async (sessionId: string, initial: AssistantMessage, 
             // (مرادفات)، يُنظَّف الردّ من العلامات، ويُهمل الاستدعاء المهمل
             // («function=invalid» + صدى الخطأ) بتوجيه بدل جولة تنفيذ مهدورة.
             if (toolCalls.length === 0 && !controller.signal.aborted) {
-              const scanned = scanTextToolCalls(getReplyText(reply))
+              // v1.58.0: fenceTools تتبع الأدوات المعروضة فعليًا — شات بلا أدوات
+              // لا يلمس أسوار D/E/F إطلاقًا (لا تحويل، لا إزالة محتوى المستخدم).
+              const scanned = scanTextToolCalls(getReplyText(reply), { fenceTools: tools.length > 0 })
               if (scanned.calls.length > 0) {
                 if (tools.length > 0) {
                   // v1.24.3: توحيد الأسماء + إسقاط الاستدعاءات عديمة المعنى
@@ -2091,7 +2093,22 @@ export const streamReply = async (sessionId: string, initial: AssistantMessage, 
                   ...reply,
                   blocks: reply.blocks
                     .map((block) =>
-                      block.type === 'text' ? { ...block, text: scanTextToolCalls(block.text).cleaned } : block
+                      block.type === 'text'
+                        ? { ...block, text: scanTextToolCalls(block.text, { fenceTools: tools.length > 0 }).cleaned }
+                        : block
+                    )
+                    // v1.58.0: أسطر نثرية شاردة بعد تنظيف الأسوار — نجمة/شرطات عارية
+                    // وحدها بلا أي محتوى (لقطة الإنتاج: «*» معلقة بعد صف المكتملات)
+                    .map((block) =>
+                      block.type === 'text'
+                        ? {
+                            ...block,
+                            text: block.text
+                              .split('\n')
+                              .filter((line) => !/^[*•\u2022]{1,5}$/.test(line.trim()))
+                              .join('\n'),
+                          }
+                        : block
                     )
                     .filter((block) => block.type !== 'text' || block.text.trim()),
                 }
@@ -3403,7 +3420,7 @@ export const streamReply = async (sessionId: string, initial: AssistantMessage, 
                         ? ('html' as const)
                         : null
                     if (previewKind) {
-                      const entryKey = `tracker-${sessionId}-${result.fileBlock!.name}`
+                      const entryKey = `tracker-${sessionId}/${result.fileBlock!.name}`
                       const canvasState = artifactsState.useArtifactsPanel.getState()
                       if (canvasState.artifact?.entry !== entryKey) {
                         artifactsState.openLiveArtifact(entryKey, {

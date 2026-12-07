@@ -85,7 +85,7 @@ const FileRow = ({ file, index, sessionId }: { file: DeliveryFile; index: number
               text,
               language: file.language || ext,
               entry: sessionId
-                ? `tracker-${sessionId}-${file.name}`
+                ? `tracker-${sessionId}/${file.name}`
                 : `delivery-${file.name}-${file.code.length}`,
             })
           })()

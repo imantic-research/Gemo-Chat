@@ -1,11 +1,12 @@
 import clsx from 'clsx'
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-// v1.50.0：输入行唯一声音开关（Volume2/VolumeX 随全局 soundEnabled 切换）
-import { ArrowUpIcon, PlusIcon, Volume2, VolumeX, X } from 'lucide-react'
+// v1.58.0：输入行的喇叭开关已迁居 Settings → General（SoundRow）——
+// Composer 右侧只留 语音输入 + 发送/停止（用户命令 «غير مكانها لي general»）。
+import { ArrowUpIcon, PlusIcon, X } from 'lucide-react'
 import {
   IconStopFill16,
 } from '../base/icons.js'
-import { setSoundEnabled as setSoundSetting, useSettings } from '../../services/settings.js'
+import { useSettings } from '../../services/settings.js'
 import { useIsMobile } from '../../app/viewport.js'
 import { sendMessage, stopReply, useChatStore } from '../../services/chat/store/index.js'
 // v1.22.0 Queued Sends：排队态订阅 + 取消
@@ -83,8 +84,6 @@ export const ChatInput = memo(function ChatInput({ sessionId }: { sessionId: str
 
 const Input = ({ sessionId }: { sessionId: string | null }) => {
   const t = useTranslate()
-  // v1.50.0：输入行唯一声音开关的实时状态（全局 soundEnabled）
-  const soundOn = useSettings((state) => state.soundEnabled)
   const draft = useDrafts((state) => state.drafts.get(sessionId) ?? EMPTY_DRAFT)
   const { text, attachments } = draft
   const setText = (value: string) => setDraftText(sessionId, value)
@@ -653,21 +652,8 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
           ) : null}
         </div>
         <div className={styles.right}>
-          {/* v1.50.0（用户命令 «خلي فقط زر تفعيل … زر sounds فقط هوا يفعل … زيله
-              من settings»）：唯一的声音开关 = 输入行上的喇叭钮（开/关全局
-              soundEnabled）；Settings 里的整套声音面板已退役。Volume2/VolumeX
-              随状态切换，Tooltip 说明当前状态。 */}
-          <Tooltip content={soundOn ? t('soundToggleOn') : t('soundToggleOff')}>
-            <button
-              type="button"
-              className={styles.soundToggle}
-              aria-pressed={soundOn}
-              aria-label={soundOn ? t('soundToggleOn') : t('soundToggleOff')}
-              onClick={() => setSoundSetting(!soundOn)}
-            >
-              {soundOn ? <Volume2 size={16} strokeWidth={1.8} /> : <VolumeX size={16} strokeWidth={1.8} />}
-            </button>
-          </Tooltip>
+          {/* v1.58.0：喇叭开关已迁居 Settings → General（SoundRow）—— 右侧只留
+              语音输入 + 发送 / 停止（用户命令 «غير مكانها لي general»） */}
           {/* v1.42.0（用户命令）：Composer 的 ModelSelector 已移除 —— 右侧只留
               语音输入按钮 + 发送 / 停止，发送键保持最右（margin-left:auto 由
               .right 整体承担，间距不变） */}

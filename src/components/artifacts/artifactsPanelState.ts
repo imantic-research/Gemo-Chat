@@ -244,7 +244,7 @@ export const syncArtifactFileVersion = (sessionId: string, name: string, content
     if (!artifact || artifact.draft !== null) {
       return {}
     }
-    if (artifact.entry !== `tracker-${sessionId}-${name}`) {
+    if (artifact.entry !== `tracker-${sessionId}/${name}`) {
       return {}
     }
     if (currentArtifactCode(artifact) === content) {

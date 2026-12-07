@@ -228,7 +228,10 @@ export const sendMessage = (
           ? '@deepresearch '
           : draftState.tool === '3d'
             ? `${THREE_D_TOKEN} `
-            : ''
+            : // v1.58.0（用户命令 «plan ليش اختفت من @»）：面板里的 Plan 注入 @plan 令牌
+              draftState.tool === 'plan'
+              ? '@plan '
+              : ''
   const activeText = `${draftState.plan ? '@plan ' : ''}${draftState.agent ? '@agent ' : ''}${toolToken}${text}`
   // @ 指令（v9.2 · Inline Mentions，手动输入路径）：发送前剥离（原文位置仅留彩色标记）：
   // @plan 计划模式 / @deepresearch @research @web 联网研究 / @tools 浏览器工具 /
@@ -275,6 +278,8 @@ export const sendMessage = (
     ...(gifRequested ? (['gif'] as const) : []),
     ...(searchRequested ? (['deepresearch'] as const) : []),
     ...(threeDRequested ? (['3d'] as const) : []),
+    // v1.58.0：@plan 气泡徽章 —— 计划轮意图在重新生成时不再丢失
+    ...(planRequested ? (['plan'] as const) : []),
   ]
   // @agent（手打）：本轮强制智能体（只对这一条消息生效，随请求传递，无隐藏状态）
   // v1.6.0：@3d 同属显式强制 —— 用户点了 3D 工具就是要求真实交付

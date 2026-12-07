@@ -35,16 +35,281 @@ const BARE_FUNC_RE = /<function=([A-Za-z][A-Za-z0-9_.-]{1,63})>([\s\S]*?)(?:<\/f
 /** هل يبدو النص اسم أداة مشروع (حارس ضد الإيجابيات الخاطئة للصيغة العارية)؟ */
 const looksLikeToolName = (name: string): boolean => /^[A-Za-z][A-Za-z0-9_.-]{1,63}$/.test(name)
 
+/**
+ * v1.58.0（صيغ D/E/F — لقطة الإنتاج 2026-12-07：أسوار الأدوات المُعلَّمة تسربت خامًا）:
+ * النماذج لا تكتب الاستدعاء داخل النثر فقط — تكتبه **سورًا مُعلَّمًا** باسم الأداة:
+ *
+ *   ```write_file
+ *   path: gemo-ai.html
+ *   content: "<!DOCTYPE html>\n<html …>"
+ *   ```
+ *
+ * المحلّل القديم كان يعامل كل سور مُعلَّم كتوثيق محصَّن → الاستدعاء يظهر خامًا
+ * للمستخدم («path:/content:» و«gemodoc» و«text» الفارغ)، وحلقة delivery rescue
+ * تتكرر بلا نتيجة لأن صفر استدعاء يُنفَّذ فعليًا. الصيغ الثلاث الجديدة:
+ *
+ * D — سور لغته اسم أداة (snake_case يحوي _) → جسمه key: value (YAML-ish متسامح:
+ *     اقتباس يمتد سطورًا مع تهريب JSON، JSON مضمّن، block scalar) → استدعاء حقيقي.
+ * E — سور مغلَّف (text/json/tool/function) يحمل ظرف استدعاء ({name,arguments}
+ *     JSON أو name:/arguments: نصي) → استدعاء.
+ * F — سور أي لغة سطره الأول filename:/path: بعنوان ملف حقيقي (نموذج gemodoc الحي:
+ *     ```gemodoc\nfilename: نيموترون.md …```) → استدعاء write_file حقيقي —
+ *     ملف .md يسلك مسار التسليم الحقيقي (بطاقة تسليم + Files + Preview) بدل
+ *     «يكتبه في الشات عادي».
+ *
+ * الأمان: سور لا يُنتج استدعاءً يبقى محصَّنًا كما هو (توثيق/كود عادي) — لا إزالة
+ * إلا لما تحوّل فعلًا إلى استدعاء.
+ */
+
+/** صيغة D: لغة السور اسم أداة (write_file / edit_file / preview_run…) */
+const TOOL_LANG_RE = /^[a-z][a-z0-9]*_[a-z0-9_]+$/
+/** صيغة E: أغلفة الاستدعاء الشائعة */
+const ENVELOPE_LANGS = new Set(['text', 'json', 'tool', 'tool_call', 'function', 'function_call'])
+/** صيغة F: ترويسة ملف في أول سطر من الجسم — filename/file فقط؛ `path:` وسطة صيغة D
+ *  وليست ترويسة ملف، وإلا لالتهم F وسطتي path/content في سور write_file وقصّها خطأً */
+const FILENAME_HEADER_RE = /^(?:filename|file)\s*:\s*(.+)$/i
+
+/** عنوان ملف حقيقي: بلا فراغات، ينتهي بامتداد قصير — يقبل العربية و Unicode
+ *  (لقطة الإنتاج: filename: نيموترون.md) */
+const isFilePathToken = (value: string): boolean =>
+  value.length > 0 && value.length <= 200 && !/\s/.test(value) && /\.[A-Za-z0-9]{1,8}$/.test(value)
+
+const buildFenceCall = (name: string, args: Record<string, unknown> | string): AgentToolCall => {
+  textCallSeq += 1
+  return {
+    id: `textcall_${Date.now()}_${textCallSeq}`,
+    name,
+    arguments: typeof args === 'string' ? args : JSON.stringify(args),
+  }
+}
+
+/** اقتباس مكتمل القوس (سطر واحد أو ممتد على أسطر) */
+const quotedComplete = (raw: string, quote: '"' | "'"): boolean => {
+  let escaped = false
+  for (let i = 1; i < raw.length; i += 1) {
+    const char = raw[i]
+    if (quote === '"' && escaped) {
+      escaped = false
+      continue
+    }
+    if (quote === '"' && char === '\\') {
+      escaped = true
+      continue
+    }
+    if (char === quote) {
+      return true
+    }
+  }
+  return false
+}
+
+const stripQuotes = (raw: string, quote: '"' | "'"): string => {
+  const inner = raw.length >= 2 && raw.endsWith(quote) ? raw.slice(1, -1) : raw.slice(1)
+  return quote === '"' ? inner : inner.replace(/''/g, "'")
+}
+
+/** إلغاء تهريب JSON داخل قيمة مقتبسة (\n \t \" \\ \uXXXX) */
+const unescapeQuoted = (raw: string): string =>
+  raw.replace(/\\u([0-9a-fA-F]{4})|\\(.)/g, (_match, hex: string | undefined, char: string | undefined) => {
+    if (hex !== undefined) {
+      return String.fromCharCode(Number.parseInt(hex, 16))
+    }
+    switch (char) {
+      case 'n':
+        return '\n'
+      case 't':
+        return '\t'
+      case 'r':
+        return '\r'
+      default:
+        return char ?? ''
+    }
+  })
+
+/** أقواس JSON متوازنة في نص خام (سطور متعددة، خارج الاقتباسات) */
+const balancedComplete = (raw: string): boolean => {
+  let depth = 0
+  let inString = false
+  let escaped = false
+  for (const char of raw) {
+    if (inString) {
+      if (escaped) {
+        escaped = false
+      } else if (char === '\\') {
+        escaped = true
+      } else if (char === '"') {
+        inString = false
+      }
+      continue
+    }
+    if (char === '"') {
+      inString = true
+    } else if (char === '{' || char === '[') {
+      depth += 1
+    } else if (char === '}' || char === ']') {
+      depth -= 1
+      if (depth <= 0) {
+        return true
+      }
+    }
+  }
+  return false
+}
+
+/**
+ * محلّل وسائط YAML-ish متسامح لجسم سور الأداة:
+ * `path: x` / `content: "…"` (اقتباس يمتد سطورًا مع تهريب JSON) / `arguments: {…}`
+ * / block scalar `|` أو `>` (أسطر مزاحة أعمق). يعيد null عند لا وسائط على الإطلاق.
+ */
+const parseToolFenceArgs = (body: string): Record<string, unknown> | null => {
+  const lines = body.replace(/\r\n?/g, '\n').split('\n')
+  const args: Record<string, unknown> = {}
+  let index = 0
+  while (index < lines.length) {
+    const match = /^([A-Za-z_][A-Za-z0-9_.-]{0,63})\s*:\s?(.*)$/.exec(lines[index] ?? '')
+    if (!match) {
+      index += 1
+      continue
+    }
+    const key = match[1]
+    const rest = match[2] ?? ''
+    index += 1
+    const trimmedRest = rest.trim()
+    // block scalar «|» / «>» — الأسطر المزاحة أعمق حتى أول سطر غير مزاح
+    if (/^[|>][-+]?$/.test(trimmedRest)) {
+      const parts: string[] = []
+      while (index < lines.length && (/^\s+\S/.test(lines[index] ?? '') || (lines[index] ?? '') === '')) {
+        parts.push((lines[index] ?? '').replace(/^\s{2,}/, ''))
+        index += 1
+      }
+      while (parts.length > 0 && parts.at(-1) === '') {
+        parts.pop()
+      }
+      args[key] = parts.join('\n')
+      continue
+    }
+    const quote = rest.charAt(0)
+    if (quote === '"' || quote === "'") {
+      let raw = rest
+      while (!quotedComplete(raw, quote) && index < lines.length) {
+        raw += `\n${lines[index] ?? ''}`
+        index += 1
+      }
+      const inner = stripQuotes(raw, quote)
+      args[key] = quote === '"' ? unescapeQuoted(inner) : inner
+      continue
+    }
+    if (/^[{[]/.test(trimmedRest)) {
+      let raw = rest
+      while (!balancedComplete(raw) && index < lines.length) {
+        raw += `\n${lines[index] ?? ''}`
+        index += 1
+      }
+      let parsed: unknown
+      try {
+        parsed = JSON.parse(raw)
+      } catch {
+        const repaired = repairModelJson(raw)
+        parsed = repaired !== undefined ? repaired : raw
+      }
+      args[key] = parsed
+      continue
+    }
+    if (trimmedRest !== '') {
+      args[key] = trimmedRest
+    }
+  }
+  return Object.keys(args).length > 0 ? args : null
+}
+
+/** صيغة D/E/F: محاولة تحويل سور مُعلَّم إلى استدعاء (أو null — يبقى سورًا عاديًا) */
+const parseLabeledFenceCall = (lang: string, body: string): AgentToolCall | null => {
+  const language = lang.trim().toLowerCase()
+  if (!language) {
+    return null
+  }
+  // صيغة F أولًا — ترويسة filename:/path: في أول سطر الجسم (نموذج gemodoc الحي)
+  // تسبق كل شيء: حتى سور «md» عادي بترويسة filename هو نية تسليم ملف لا توثيق.
+  const firstLineEnd = body.indexOf('\n')
+  const firstLine = firstLineEnd === -1 ? body : body.slice(0, firstLineEnd)
+  const headerMatch = FILENAME_HEADER_RE.exec(firstLine)
+  if (headerMatch && firstLineEnd !== -1) {
+    const path = headerMatch[1].trim().replace(/^["']+|["']+$/g, '')
+    if (isFilePathToken(path)) {
+      const content = body.slice(firstLineEnd + 1).replace(/\n$/, '')
+      if (content.trim()) {
+        return buildFenceCall('write_file', {
+          path,
+          content,
+        })
+      }
+    }
+  }
+  // صيغة D — لغة السور اسم أداة snake_case، الجسم وسائط key: value
+  if (TOOL_LANG_RE.test(language)) {
+    const args = parseToolFenceArgs(body)
+    if (args !== null) {
+      return buildFenceCall(language, args)
+    }
+    return null
+  }
+  // صيغة E — غلاف استدعاء داخل سور نص/JSON: {"name":…,"arguments":…} أو name:/arguments:
+  if (ENVELOPE_LANGS.has(language)) {
+    const openIndex = body.indexOf('{')
+    if (openIndex !== -1) {
+      const json = extractBalancedJson(body, openIndex)
+      if (json) {
+        let parsed: { name?: unknown; arguments?: unknown } | undefined
+        try {
+          parsed = JSON.parse(json) as { name?: unknown; arguments?: unknown }
+        } catch {
+          const repaired = repairModelJson(json)
+          parsed =
+            repaired && typeof repaired === 'object' && !Array.isArray(repaired)
+              ? (repaired as { name?: unknown; arguments?: unknown })
+              : undefined
+        }
+        const name = typeof parsed?.name === 'string' ? parsed.name.trim() : ''
+        if (name) {
+          const args =
+            typeof parsed?.arguments === 'string'
+              ? parsed.arguments
+              : JSON.stringify(parsed?.arguments ?? {})
+          return buildFenceCall(name, args)
+        }
+      }
+    }
+    const args = parseToolFenceArgs(body)
+    if (args !== null && typeof args.name === 'string' && String(args.name).trim()) {
+      const { name, ...rest } = args
+      return buildFenceCall(String(name).trim(), Object.keys(rest).length > 0 ? rest : {})
+    }
+    // لقطة الإنتاج: ```text / ```function يحمل path:/content: بلا ظرف name —
+    // نية write_file صريحة (سطرا path و content معًا) → استدعاء حقيقي بدل تسرب خام.
+    if (
+      args !== null &&
+      language !== 'json' &&
+      typeof args.path === 'string' &&
+      isFilePathToken(String(args.path)) &&
+      typeof args.content === 'string' &&
+      String(args.content).trim()
+    ) {
+      return buildFenceCall('write_file', { path: args.path, content: args.content })
+    }
+  }
+  return null
+}
+
 /** أسوار كود: المحتوى داخل ``` أو ~~~ مثال/توثيق */
 const FENCE_RE = /(?:```|~~~)[^\n]*\n[\s\S]*?(?:(?:```|~~~)|$)/g
 
 /**
  * v1.24.3: تفرقة السور العارية عن المُعلَّمة. السور المُعلَّم (```html) توثيق —
- * محصَّن تمامًا. السور العاري (``` بلا لغة) الذي يحتوي علامات استدعاء أدوات هو
- * «اقتباس تسريب» حي (لقطة الإنتاج: صدى الخطأ مقتبس داخل سور عاري ظهر خامًا) —
- * يُفحص ويُنظَّف بالكامل. بدون هذا التفريق يبقى التسريب ظاهرًا للمستخدم.
+ * محصَّن تمامًا **إلا إذا حوّله صيغة D/E/F إلى استدعاء حقيقي** (v1.58.0 — لغة
+ * السور اسم أداة / غلاف استدعاء / ترويسة filename). السور العاري (``` بلا لغة)
+ * الذي يحتوي علامات استدعاء أدوات هو «اقتباس تسريب» حي — يُفحص ويُنظَّف بالكامل.
  */
-type Segment = { code: boolean; bareFence: boolean; text: string; start: number }
+type Segment = { code: boolean; bareFence: boolean; text: string; start: number; lang?: string }
 
 /** تقسيم النص إلى مقاطع (كود/نثر) مع إحداثياتها المطلقة */
 const splitByFences = (text: string): Segment[] => {
@@ -53,10 +318,11 @@ const splitByFences = (text: string): Segment[] => {
   for (const match of text.matchAll(FENCE_RE)) {
     const opening = (match[0] ?? '').split('\n')[0] ?? ''
     const bareFence = /^(```|~~~)\s*$/.test(opening)
+    const lang = opening.replace(/^(```|~~~)\s*/, '').trim().split(/\s+/)[0] ?? ''
     if (match.index > last) {
       segments.push({ code: false, bareFence: false, text: text.slice(last, match.index), start: last })
     }
-    segments.push({ code: true, bareFence, text: match[0], start: match.index ?? 0 })
+    segments.push({ code: true, bareFence, text: match[0], start: match.index ?? 0, lang })
     last = (match.index ?? 0) + match[0].length
   }
   if (last < text.length) {
@@ -135,17 +401,32 @@ export type TextToolCallScan = {
   cleaned: string
 }
 
+/** خيارات الفحص: fenceTools=false (شات بلا أدوات معروضة) يُبقي أسوار D/E/F
+ *  ظاهرة كما هي — لا يُحذف محتوى المستخدم ولا يُنفَّذ شيء (سلوك ما قبل v1.58.0) */
+type ScanOptions = { fenceTools?: boolean }
+
 /**
  * الفحص الوحيد: استخراج الاستدعاءات النصية من الردّ + تنظيف الردّ من العلامات.
  * لا شيء يُنفَّذ هنا — النتيجة تُمرَّر للمستهلك (حلقة الوكيل) ليقرر التنفيذ.
  */
-export const scanTextToolCalls = (text: string): TextToolCallScan => {
+export const scanTextToolCalls = (text: string, options?: ScanOptions): TextToolCallScan => {
+  const fenceTools = options?.fenceTools !== false
   const calls: AgentToolCall[] = []
   const regions: [number, number][] = []
   for (const segment of splitByFences(text)) {
-    // v1.24.3: السور المُعلَّم (```html) توثيق — محصّن تمامًا. السور العاري
-    // الذي يحمل استدعاءات حقيقية يُفحص أدناه ويُزال كاملًا عند العثور عليها.
+    // v1.58.0: السور المُعلَّم لم يعد محصَّنًا بلا شروط — صيغ D/E/F تفحصه أولًا:
+    // لغة اسم أداة / غلاف استدعاء / ترويسة filename → استدعاء حقيقي يُزال سوره
+    // بالكامل من الردّ الظاهر (لقطة الإنتاج: ```write_file و```gemodoc خامًا).
+    // ما لم يتحوّل إلى استدعاء يبقى توثيقًا محصَّنًا كما كان.
     if (segment.code && !segment.bareFence) {
+      if (fenceTools) {
+        const fenceBody = segment.text.replace(/^(```|~~~)[^\n]*\n/, '').replace(/(?:```|~~~)\s*$/, '')
+        const fenceCall = parseLabeledFenceCall(segment.lang ?? '', fenceBody)
+        if (fenceCall) {
+          calls.push(fenceCall)
+          regions.push([segment.start, segment.start + segment.text.length])
+        }
+      }
       continue
     }
     const callsBeforeSegment = calls.length

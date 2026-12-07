@@ -529,6 +529,9 @@ export const en = {
   interactiveSkip: 'Let Gemo decide',
   soundToggleOn: 'Sounds on',
   soundToggleOff: 'Sounds off',
+  // v1.58.0：Sound 行（Settings → General）—— 声音开关从输入行迁居于此
+  soundLabel: 'Sound',
+  soundDesc: 'Play a sound when tasks finish and notifications arrive',
   interactivePrevQuestion: 'Previous question',
   interactiveNextQuestion: 'Next question',
   interactiveSkipped: 'Delegated to Gemo',
@@ -973,6 +976,9 @@ export const en = {
   toolDescDeepResearch: 'Explore complex topics.',
   toolName3D: '3D',
   toolDesc3D: 'Build real 3D scenes, models and printables.',
+  // v1.58.0：Plan 回归 @ 面板（用户命令）
+  toolNamePlan: 'Plan',
+  toolDescPlan: 'Draft a step-by-step plan first and get your approval before executing.',
   toolNamePlugins: 'Plugins',
   toolDescPlugins: 'Extend Gemo capabilities.',
   toolChipRemove: 'Remove tool',

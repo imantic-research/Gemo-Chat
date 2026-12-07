@@ -6,7 +6,6 @@ import {
   IconCodeOutline16,
   IconCopyOutline16,
   IconDownloadOutline16,
-  IconEditOutline16,
   IconEllipsisOutline16,
   IconRefreshOutline16,
   IconRightUpOutline14,
@@ -24,8 +23,10 @@ import { diffLines, type DiffLine } from '../../utils/format.js'
 import { Markdown } from '../markdown/Markdown.js'
 // v1.46.0（统一画布）：幻灯片运行时 —— slide 类 HTML 自动获得导航/全屏/导出 PDF
 import { injectDeckRuntime } from '../../services/preview/deckRuntime.js'
-// v1.46.0：打印/导出 PDF + 文件夹视图图标（lucide —— 用户铁律：不自绘图标）
-import { Folder, Printer } from 'lucide-react'
+// v1.46.0：打印/导出 PDF + 视图图标（lucide —— 用户铁律：不自绘图标）
+// v1.58.0（用户命令 «غير ايقون ملف بابي ايقونة عين … تبع قلم زيلها»）:
+// 预览标签 = **眼睛**（ChatGPT Canvas 同款）；钢笔编辑钮整体退役 —— 修改走对话。
+import { Eye, Printer } from 'lucide-react'
 // v1.56.0：سطح معاينة واحد لكل المسارات (سكيلتون/فشل/إطار بمنطق واحد)
 import { PreviewSurface } from './PreviewSurface.js'
 import {
@@ -75,6 +76,30 @@ const docHasRenderableBody = (doc: string): boolean => {
   return visible.trim().length > 0
 }
 
+/**
+ * v1.58.0（用户红圈 «live-html-<!DOCTYPE html> <html la» — 标签名永不原始代码）:
+ * 标签标题的单一真源推导 ——
+ * 1) entry 是真实文件名（含扩展名）→ 直接用（tracker-<session>/<name> 已带 / 分隔）；
+ * 2) 实时画布（live-*）→ 文档 <title> 提取（去空白，≤64 字符）；
+ * 3) 兜底 → kind 决定的 preview.<ext>。
+ * 任何含 '<' '>' 的推导结果一律视为失败回退 —— **永不**把代码开头当标题。
+ */
+const ARTIFACT_EXT: Record<string, string> = { html: 'html', svg: 'svg', markdown: 'md', code: 'txt' }
+const deriveArtifactTitle = (entry: string, kind: string, language: string, code: string): string => {
+  const base = entry.split('/').pop() ?? ''
+  const looksLikeFile = /^[\w.@\u0600-\u06FF-]+\.[A-Za-z0-9]{1,8}$/.test(base)
+  if (looksLikeFile && !base.includes('<')) {
+    return base
+  }
+  const titleMatch = /<title[^>]*>([\s\S]{1,120}?)<\/title>/i.exec(code)
+  const title = (titleMatch?.[1] ?? '').replace(/\s+/g, ' ').trim().slice(0, 64)
+  if (title && !/[<>]/.test(title)) {
+    return title
+  }
+  const ext = ARTIFACT_EXT[kind] ?? (language.split(/[\s./]/)[0] || 'txt')
+  return `preview.${ext}`
+}
+
 // v1.1.0：本文件内的 diffLines / DiffLine 副本已删除 —— 单一实现在 utils/format.ts
 
 export const ArtifactsPanel = () => {
@@ -102,8 +127,11 @@ export const ArtifactsPanel = () => {
   const srcDocRef = useRef('')
 
   const code = useMemo(() => (artifact ? currentArtifactCode(artifact) : ''), [artifact])
-  // v1.54.0（用户规格 · 参考图「白色预览面」）：文件名单一来源 = artifact.entry
-  const fileName = artifact?.entry.split('/').pop() || t('artifactPanelTitle')
+  // v1.58.0：文件名单一来源 = deriveArtifactTitle（entry 真名 → <title> → preview.ext）
+  const fileName = useMemo(
+    () => (artifact ? deriveArtifactTitle(artifact.entry, artifact.kind, artifact.language, code) : t('artifactPanelTitle')),
+    [artifact, code, t]
+  )
   const dirty = artifact?.draft !== null && artifact !== null
 
   // 切换 artifact / 版本 / 刷新时重新进入加载态。v1.40.0：draft 不再进依赖 ——
@@ -196,14 +224,8 @@ export const ArtifactsPanel = () => {
     const url = URL.createObjectURL(blob)
     const link = document.createElement('a')
     link.href = url
-    link.download =
-      artifact.kind === 'svg'
-        ? 'artifact.svg'
-        : artifact.kind === 'html'
-          ? 'artifact.html'
-          : artifact.kind === 'markdown'
-            ? 'artifact.md'
-            : `artifact.${artifact.language || 'txt'}`
+    // v1.58.0：下载名跟随标签标题（真实文件名 / preview.<ext>）—— 不再是 artifact.*
+    link.download = /\.[A-Za-z0-9]{1,8}$/.test(fileName) ? fileName : `artifact.${ARTIFACT_EXT[artifact.kind] ?? 'txt'}`
     link.click()
     URL.revokeObjectURL(url)
   }
@@ -264,7 +286,8 @@ export const ArtifactsPanel = () => {
               title={t('artifactTabPreview')}
               onClick={() => setTab('preview')}
             >
-              <Folder size={15} strokeWidth={1.8} />
+              {/* v1.58.0: عين — ChatGPT Canvas 同款预览标识（旧文件夹图标退役） */}
+              <Eye size={15} strokeWidth={1.8} />
             </button>
             <button
               type="button"
@@ -280,14 +303,8 @@ export const ArtifactsPanel = () => {
           </div>
           <span className={styles.fileName} title={artifact.entry}>{fileName}</span>
           <div className={styles.actions}>
-            <IconButton
-              icon={<IconEditOutline16 />}
-              tooltip={t('artifactTabEdit')}
-              tooltipPlacement="bottom"
-              aria-label={t('artifactTabEdit')}
-              aria-pressed={tab === 'edit'}
-              onClick={() => setTab(tab === 'edit' ? 'preview' : 'edit')}
-            />
+            {/* v1.58.0（用户命令 «تبع قلم زيلها»）：钢笔编辑钮从头部退役 —— 修改
+                走对话本身；头部只剩 溢出菜单 + 关闭（ChatGPT Canvas 语义）。 */}
             <Menu
               options={[
                 ...(artifact.kind === 'html'

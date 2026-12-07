@@ -15,21 +15,10 @@ import {
   CodeBlockTitle,
 } from '@/components/ui/code-block.js'
 import { Button } from '@/components/ui/button.js'
-import { DownloadIcon, PlayIcon, WrapTextIcon, WandSparklesIcon } from 'lucide-react'
-import {
-  IconCheckOutline16,
-  IconCloseOutline16,
-} from '../base/icons.js'
-import { showToast } from '../base/toastState.js'
-// v1.1.0：行级 LCS diff 收敛到 utils/format.ts 的单一权威实现（与 ArtifactsPanel 同源）
-import { diffLines } from '../../utils/format.js'
+import { PlayIcon } from 'lucide-react'
 import { MermaidDiagram } from './MermaidDiagram.js'
 import { isPluginEnabled, useIntegrations } from '../../services/integrations/store.js'
 import { openArtifact, openLiveArtifact, settleLiveArtifact, type ArtifactKind } from '../artifacts/artifactsPanelState.js'
-import { completeText } from '../../services/api/openai.js'
-import { getActiveModelId, getProviderContext } from '../../services/providers/store.js'
-import { applyCodeBlockEdit, useChatStore } from '../../services/chat/store/index.js'
-import clsx from 'clsx'
 import styles from './CodeBlock.module.css'
 
 /** 可在 Artifacts 面板实时预览的语言 */
@@ -139,73 +128,17 @@ const DiffView = ({ code }: { code: string }) => {
   )
 }
 
-/** 从围栏信息串猜测文件名：```tsx src/app.tsx / title="app.tsx" */
-const guessFilename = (infostring: string): string => {
-  const raw = infostring.trim()
-  if (!raw) {
-    return 'snippet.txt'
-  }
-  const titleMatch = raw.match(/title=["']([^"']+)["']/i)
-  if (titleMatch) {
-    return titleMatch[1]
-  }
-  const tokens = raw.split(/\s+/)
-  const maybe = tokens[1]
-  if (maybe && /[.\\/]/.test(maybe) && !maybe.includes('=')) {
-    return maybe.replace(/^\.?\//, '')
-  }
-  const ext =
-    EXT_BY_LANG[tokens[0]?.toLowerCase() ?? ''] ??
-    (tokens[0] ? tokens[0].toLowerCase().replace(/[^a-z0-9]/g, '') : 'txt')
-  return `snippet.${ext || 'txt'}`
-}
+// v1.58.0: guessFilename / EXT_BY_LANG 已随下载按钮退役 —— 头部标题来自
+// headerTitle（文件名或语言名），下载职责归 Preview 面板。
 
-const EXT_BY_LANG: Record<string, string> = {
-  typescript: 'ts',
-  tsx: 'tsx',
-  javascript: 'js',
-  jsx: 'jsx',
-  html: 'html',
-  css: 'css',
-  scss: 'scss',
-  json: 'json',
-  md: 'md',
-  markdown: 'md',
-  python: 'py',
-  rust: 'rs',
-  go: 'go',
-  java: 'java',
-  kotlin: 'kt',
-  swift: 'swift',
-  c: 'c',
-  cpp: 'cpp',
-  csharp: 'cs',
-  php: 'php',
-  ruby: 'rb',
-  shell: 'sh',
-  bash: 'sh',
-  sql: 'sql',
-  yaml: 'yml',
-  yml: 'yml',
-  xml: 'xml',
-  svg: 'svg',
-  vue: 'vue',
-  svelte: 'svelte',
-}
-
-/** 剥掉模型可能包裹的代码围栏（AI 编辑返回完整文件时） */
-const stripFences = (text: string): string => {
-  const match = text.match(/^\s*```[\w-]*\r?\n([\s\S]*?)\r?\n?```\s*$/)
-  return match ? match[1]! : text
-}
+// v1.58.0: stripFences 已随 AI 编辑入口退役（那唯一消费方已删除）
 
 // v1.1.0：本文件内的 diffLines 副本已删除 —— 单一实现在 utils/format.ts
 
 /**
- * 代码块（v1.2.0 从根重建在 shadcn/ui CodeBlock 上）：
- * 圆角 16px 的 muted 面 + 头部（语言名 / Mermaid 开关 + 动作按钮）+ Prism 着色正文，
- * 长行默认横向滚动（官方语义），Wrap 切换换行；语言包按需加载，
- * 不支持或尚未加载的语言按纯文本显示；Mermaid 插件关闭时按普通代码展示。
+ * 代码块（v1.58.0 ChatGPT-2026 语义）：圆角 muted 面 + 头部（文件名/语言 +
+ * **Run + Copy** 两枚动作）+ Prism 着色正文，长行横向滚动（LTR 盒 —— RTL 页面
+ * 也不得从右端截断）；语言包按需加载；Mermaid 插件关闭时按普通代码展示。
  */
 export const CodeBlock = memo(function CodeBlock({
   code,
@@ -220,8 +153,8 @@ export const CodeBlock = memo(function CodeBlock({
   const isMermaid = infostring.toLowerCase() === 'mermaid'
   const isDiff = isDiffBlock(infostring)
   const [showDiagram, setShowDiagram] = useState(true)
-  // 官方 CodeBlock 语义：长行默认滚动，Wrap 切换换行
-  const [wrap, setWrap] = useState(false)
+  // v1.58.0：长行默认横向滚动（ChatGPT 同款）；Wrap 切换按钮已退役 ——
+  // wrap 恒为 false（CodeBlockContent 的 wrap 通道保留给内嵌调用方）。
   const kind = previewKind(infostring)
   // diff 增删统计：+N −M 胶囊（仅 diff 语言显示）
   const diffSummary = useMemo(
@@ -282,89 +215,25 @@ export const CodeBlock = memo(function CodeBlock({
     settleLiveArtifact(liveEntry)
   }, [loading, liveEntry, code])
 
-  // ---------- v9.7.2 AI 编辑：指令 → 完整更新代码 → 行级 diff 预览 → 应用 ----------
-  // DeepSeek 专有协议不支持通用补全：诚实隐藏入口（与其余面板同一口径）。
-  // v9.7.5 模式区分：Agent 会话的文件修改走 Diff 工具体系（edit_file / apply_patch，
-  // 步骤卡展示 +/− 与预览），代码块 AI 编辑只属于普通对话（chat）—— 两个世界各司其职。
-  // v1.1.0 修复：hook 必须无条件调用 —— 旧写法 `getProviderContext().kind !== 'deepseek' && useChatStore(...)`
-  // 把 useChatStore 放在短路右侧，同一挂载期内切换服务商会改变 hook 调用数 →
-  // React 抛 "Rendered fewer/more hooks" → 整个应用被错误边界吞掉。非响应式的
-  // provider kind 现在与 hook 结果在条件外合并。
-  const sessionIsChat = useChatStore((state) => {
-    const session = state.activeId ? state.sessionCache[state.activeId] : undefined
-    return session?.mode !== 'agent'
-  })
-  const aiAvailable = getProviderContext().kind !== 'deepseek' && sessionIsChat
-  const [aiOpen, setAiOpen] = useState(false)
-  const [aiPrompt, setAiPrompt] = useState('')
-  const [aiBusy, setAiBusy] = useState(false)
-  const [aiResult, setAiResult] = useState<string | null>(null)
-  const [appliedCode, setAppliedCode] = useState<string | null>(null)
-  const displayCode = appliedCode ?? code
-  const aiDiff = useMemo(
-    () => (aiResult !== null && aiResult !== code ? diffLines(code, aiResult) : []),
-    [aiResult, code]
-  )
-  const runAiEdit = async () => {
-    if (!aiPrompt.trim() || aiBusy) {
-      return
+  // ---------- v1.58.0（用户命令 «خلي تبع تشغيل و نسخ فقط»）：AI 编辑栏整体退役 ——
+  // 代码块的职责 = 展示 + 运行 + 复制；修改代码走对话本身与 Agent 的 edit_file/apply_patch
+  // diff 工具体系（步骤卡已有真实 +/− 预览），不再有两套并行编辑入口。
+  const headerTitle = useMemo(() => {
+    const raw = infostring.trim()
+    if (!raw) {
+      return 'text'
     }
-    setAiBusy(true)
-    setAiResult(null)
-    try {
-      const raw = await completeText(
-        getProviderContext(),
-        {
-          model: getActiveModelId(),
-          temperature: 0.2,
-          messages: [
-            {
-              role: 'system',
-              content:
-                'You edit code precisely. Apply the user instruction to the code and return ONLY the complete updated code — no explanations, no markdown fences, keep everything else byte-identical.',
-            },
-            {
-              role: 'user',
-              content: `Code:\n\n${code}\n\nInstruction: ${aiPrompt.trim()}`,
-            },
-          ],
-        },
-        new AbortController().signal
-      )
-      const cleaned = stripFences(raw)
-      if (cleaned.trim().length === 0 || cleaned === code) {
-        showToast({ key: 'codeAiNoChange' })
-      } else {
-        setAiResult(cleaned)
-      }
-    } catch {
-      showToast({ key: 'codeAiEditFailed' })
-    } finally {
-      setAiBusy(false)
+    const titleMatch = raw.match(/title=["']([^"']+)["']/i)
+    if (titleMatch) {
+      return titleMatch[1]
     }
-  }
-  const applyAiResult = () => {
-    if (aiResult === null) {
-      return
+    const tokens = raw.split(/\s+/)
+    const maybe = tokens[1]
+    if (maybe && /[.\\/]/.test(maybe) && !maybe.includes('=')) {
+      return maybe.replace(/^\.?\//, '')
     }
-    const persisted = applyCodeBlockEdit(code, aiResult)
-    setAppliedCode(aiResult)
-    setAiOpen(false)
-    setAiResult(null)
-    setAiPrompt('')
-    showToast({ key: persisted ? 'codeAiApplied' : 'codeAiAppliedView' })
-  }
-
-  const filename = guessFilename(infostring)
-  const download = () => {
-    const blob = new Blob([displayCode], { type: 'text/plain;charset=utf-8' })
-    const url = URL.createObjectURL(blob)
-    const link = document.createElement('a')
-    link.href = url
-    link.download = filename
-    link.click()
-    URL.revokeObjectURL(url)
-  }
+    return tokens[0] || 'text'
+  }, [infostring])
 
   return (
     <CodeBlockShell className="md-code-block">
@@ -390,7 +259,7 @@ export const CodeBlock = memo(function CodeBlock({
           </div>
         ) : (
           <CodeBlockTitle>
-            {infostring || 'text'}
+            {headerTitle}
             {diffSummary ? (
               <span className="md-diff-stats" aria-label={`+${diffSummary.added} -${diffSummary.removed}`}>
                 <span className="md-diff-statAdd">+{diffSummary.added}</span>
@@ -399,23 +268,8 @@ export const CodeBlock = memo(function CodeBlock({
             ) : null}
           </CodeBlockTitle>
         )}
+        {/* v1.58.0：Run + Copy 两枚 —— 下载/换行/AI编辑从根部移除（用户命令） */}
         <CodeBlockActions>
-          {/* v9.7.2 AI 编辑：流式中 / 无服务商不可用（仅本地对话流才隐藏） */}
-          {onAiEditAvailable(aiAvailable, isMermaid, isDiff, loading, aiOpen) ? (
-            <Button
-              variant="ghost"
-              size="icon-xs"
-              aria-label={t('codeAiEdit')}
-              title={t('codeAiEdit')}
-              disabled={aiBusy}
-              onClick={() => {
-                setAiOpen((open) => !open)
-                setAiResult(null)
-              }}
-            >
-              <WandSparklesIcon />
-            </Button>
-          ) : null}
           {kind && artifactsEnabled ? (
             <Button
               variant="ghost"
@@ -423,119 +277,29 @@ export const CodeBlock = memo(function CodeBlock({
               aria-label={t('artifactPreviewButton')}
               title={t('artifactPreviewButton')}
               onClick={() =>
-                openArtifact(`${kind}-${displayCode.length}-${displayCode.slice(0, 32)}`, {
+                openArtifact(`run-${kind}-${code.length}-${code.slice(0, 32)}`, {
                   kind,
                   language: infostring.trim().toLowerCase(),
-                  code: displayCode,
+                  code,
                 })
               }
             >
               <PlayIcon />
             </Button>
           ) : null}
-          <Button
-            variant="ghost"
-            size="icon-xs"
-            aria-label={t('deliveryDownloadFile')}
-            title={t('deliveryDownloadFile')}
-            onClick={download}
-          >
-            <DownloadIcon />
-          </Button>
-          <Button
-            variant="ghost"
-            size="icon-xs"
-            aria-label={t('codeWrapLines')}
-            aria-pressed={wrap}
-            title={t('codeWrapLines')}
-            onClick={() => setWrap((value) => !value)}
-          >
-            <WrapTextIcon />
-          </Button>
-          <CodeBlockCopyButton value={displayCode} />
+          <CodeBlockCopyButton value={code} />
         </CodeBlockActions>
       </CodeBlockHeader>
-      {/* AI 编辑指令栏 / diff 预览条 */}
-      {aiOpen ? (
-        <div className={styles.aiBar}>
-          {aiResult === null ? (
-            <>
-              <input
-                className={styles.aiInput}
-                value={aiPrompt}
-                disabled={aiBusy}
-                placeholder={t('codeAiEditPlaceholder')}
-                autoFocus
-                onChange={(event) => setAiPrompt(event.target.value)}
-                onKeyDown={(event) => {
-                  if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
-                    event.preventDefault()
-                    void runAiEdit()
-                  }
-                }}
-              />
-              <button type="button" className={clsx(styles.aiButton, styles.aiButtonPrimary)} disabled={aiBusy || !aiPrompt.trim()} onClick={() => void runAiEdit()}>
-                {aiBusy ? t('codeAiBusy') : t('codeAiApply')}
-              </button>
-              <button
-                type="button"
-                className={styles.aiButton}
-                aria-label={t('close')}
-                onClick={() => {
-                  setAiOpen(false)
-                  setAiPrompt('')
-                }}
-              >
-                <IconCloseOutline16 />
-              </button>
-            </>
-          ) : (
-            <>
-              <span className={styles.aiDiffHint}>
-                {t('codeAiDiffHint', {
-                  added: String(aiDiff.filter((line) => line.kind === 'add').length),
-                  removed: String(aiDiff.filter((line) => line.kind === 'del').length),
-                })}
-              </span>
-              <span className={styles.aiDiffSpacer} />
-              <button type="button" className={clsx(styles.aiButton, styles.aiButtonPrimary)} onClick={applyAiResult}>
-                <IconCheckOutline16 />
-                {t('codeAiDiffApply')}
-              </button>
-              <button
-                type="button"
-                className={styles.aiButton}
-                onClick={() => {
-                  setAiResult(null)
-                }}
-              >
-                {t('codeAiDiffDiscard')}
-              </button>
-            </>
-          )}
-        </div>
-      ) : null}
-      {aiOpen && aiResult !== null ? (
-        <pre className="md-diff-pre">
-          {aiDiff.map((line, index) => (
-            <div key={index} className={`md-diff-line md-diff-${line.kind === 'same' ? 'ctx' : line.kind === 'add' ? 'add' : 'del'}`}>
-              <span className="md-diff-gutter" aria-hidden>
-                {line.kind === 'add' ? '+' : line.kind === 'del' ? '−' : ''}
-              </span>
-              <span className="md-diff-text">{line.text || ' '}</span>
-            </div>
-          ))}
-        </pre>
-      ) : mermaidActive && showDiagram ? (
-        <MermaidDiagram code={displayCode} loading={loading} />
+      {mermaidActive && showDiagram ? (
+        <MermaidDiagram code={code} loading={loading} />
       ) : isDiff ? (
-        <DiffView code={displayCode} />
+        <DiffView code={code} />
       ) : (
-        <CodeBlockContent wrap={wrap}>
+        <CodeBlockContent wrap={false}>
           <span
             dangerouslySetInnerHTML={{
               __html: Prism.highlight(
-                displayCode,
+                code,
                 Prism.languages[lang !== null && loaded ? lang : 'plaintext'],
                 lang !== null && loaded ? lang : 'plaintext'
               ),
@@ -546,12 +310,3 @@ export const CodeBlock = memo(function CodeBlock({
     </CodeBlockShell>
   )
 })
-
-/** AI 编辑入口可用性（纯函数，避免 JSX 内长表达式） */
-const onAiEditAvailable = (
-  aiAvailable: boolean,
-  isMermaid: boolean,
-  isDiff: boolean,
-  loading: boolean,
-  aiOpen: boolean
-): boolean => aiAvailable && !isMermaid && !isDiff && !loading && !aiOpen

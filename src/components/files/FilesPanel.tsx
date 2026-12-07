@@ -95,9 +95,11 @@ const FileRow = memo(function FileRow({ file, sessionId }: FileRowProps) {
       text,
       language: file.language || ext,
       // v1.22.0：稳定入口（去掉每次写入都变的 file.at）—— 同一文件 = 同一画布
-      // 实例；智能体后续写入以 `tracker-${sessionId}-${name}` 实时推版本进来
+      // 实例；智能体后续写入以 `tracker-${sessionId}/${name}` 实时推版本进来
       // （syncArtifactFileVersion），画布不再是打开时刻的冻结快照。
-      entry: `tracker-${sessionId}-${file.name}`,
+      // v1.58.0：分隔符从 `-` 改为 `/` —— 画布标题按 basename 取真实文件名，
+      // 不再把 sessionId 拼进显示名。
+      entry: `tracker-${sessionId}/${file.name}`,
     })
   }
   return (

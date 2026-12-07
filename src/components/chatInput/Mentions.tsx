@@ -20,7 +20,7 @@ import clsx from 'clsx'
 // v1.44.0（用户命令 «جيب نفس ايقونات لي موجود في صفحه welcom in chat تبع Manus»）：
 // + 菜单 / @ 面板 / 工具 Chip 的图标一律改用 lucide-react 图标库 ——
 // 与欢迎页能力卡同一家族（Telescope 研究卡同款），绝不自绘 SVG。
-import { Box, ImagePlay, ImagePlus, Telescope, Upload, type LucideIcon } from 'lucide-react'
+import { Box, ImagePlay, ImagePlus, ListChecks, Telescope, Upload, type LucideIcon } from 'lucide-react'
 import { useTranslate, type TranslationKey } from '../../i18n/index.js'
 import { anchoredFloatingStyle, useAnchoredPosition, useDismiss } from '../base/anchored.js'
 import type { ComposerToolId } from '../../services/chat/mentionTypes.js'
@@ -88,14 +88,29 @@ export const COMPOSER_TOOLS: Record<ComposerToolId, ComposerTool> = {
     sendToken: '@3d',
     Icon: Box,
   },
+  // v1.58.0（用户命令 «لي تفعل تبع plan ليش اختفت»）：Plan 回归 @ 面板 ——
+  // 与 legacy mentionColorOf('@plan') 同色系（绿），发送时注入 @plan 令牌，
+  // store 的 planRequested → request.plan → agentPipeline + 计划审批卡全链路接通。
+  plan: {
+    id: 'plan',
+    token: 'plan',
+    nameKey: 'toolNamePlan',
+    descKey: 'toolDescPlan',
+    color: '#16a34a',
+    iconBg: '#DCFCE7',
+    sendToken: '@plan',
+    Icon: ListChecks,
+  },
 }
 
 // v1.41.0（用户命令）：四件套 —— Apps & Plugins 工具整体移除
+// v1.58.0：+ Plan（用户命令回归）
 export const COMPOSER_TOOL_LIST: ComposerTool[] = [
   COMPOSER_TOOLS.image,
   COMPOSER_TOOLS.gif,
   COMPOSER_TOOLS.deepresearch,
   COMPOSER_TOOLS['3d'],
+  COMPOSER_TOOLS.plan,
 ]
 
 /** 工具图标（lucide 着色描线，palette / chip 共用） */

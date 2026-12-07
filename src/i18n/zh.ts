@@ -511,6 +511,9 @@ export const zh = {
   interactiveSkip: '交给 Gemo 决定',
   soundToggleOn: '声音已开启',
   soundToggleOff: '声音已关闭',
+  // v1.58.0：Sound 行（Settings → General）—— 声音开关从输入行迁居于此
+  soundLabel: '声音',
+  soundDesc: '任务完成和通知到达时播放提示音',
   interactivePrevQuestion: '上一题',
   interactiveNextQuestion: '下一题',
   interactiveSkipped: '已委托 Gemo 决定',
@@ -944,6 +947,9 @@ export const zh = {
   toolDescDeepResearch: '探索复杂主题。',
   toolName3D: '3D',
   toolDesc3D: '构建真实的 3D 场景、模型与可打印件。',
+  // v1.58.0：Plan 回归 @ 面板（用户命令）
+  toolNamePlan: '计划',
+  toolDescPlan: '先制定分步计划并征得你的批准，再开始执行。',
   toolNamePlugins: '插件',
   toolDescPlugins: '扩展 Gemo 能力。',
   toolChipRemove: '移除工具',

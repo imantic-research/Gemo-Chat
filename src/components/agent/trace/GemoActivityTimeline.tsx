@@ -313,7 +313,9 @@ const ActivityRow = ({
         <span className={clsx(styles.rowTitle, active && styles.rowTitleActive, failed && styles.rowTitleFailed)}>
           <span className={styles.truncate}>{label}</span>
         </span>
-        {item.description && !label.includes(item.description) ? (
+        {/* v1.58.0: صف الاسترجاع لا يعرض وصفه الخام («delivery rescue: …» الإنجليزية
+            الميكانيكية) — التسمية المترجمة وحدها تكفي أثناء النشاط الحي */}
+        {item.description && item.operation !== 'recovery' && !label.includes(item.description) ? (
           <span className={styles.rowDesc} title={item.description}>
             {item.description}
           </span>
@@ -1113,6 +1115,13 @@ export const GemoActivityTimeline = memo(function GemoActivityTimeline({
 
   // ---------- صفوف الخط الزمني بترتيبها الزمني الحقيقي ----------
   const rows = model.items.map((item) => {
+    // v1.58.0（لقطة الإنتاج «Recovering from an error … delivery rescue» صفوف ميكانيكية
+    // تتراكم في الشات）: صفوف الاسترجاع تظهر **فقط أثناء نشاطها الحيّ** — عند
+    // الاستقرار (done/failed) تختفي من الخط تمامًا؛ هي آليات محرك لا خطوات عمل،
+    // وسبب الفشل يظهر أصلاً في حالة الرسالة. مثلها كوصف الإنجليزية الخام يُخفى.
+    if (item.operation === 'recovery' && item.status !== 'active') {
+      return null
+    }
     const step = item.event?.step
     switch (item.operation) {
       case 'thinking':
@@ -1173,13 +1182,15 @@ export const GemoActivityTimeline = memo(function GemoActivityTimeline({
 
   // ---------- الطي الصادق بعد الانتهاء (الرأس خارج الطي، وسطة، آخر الصفوف) ----------
   const foldedCount = rows.length - DONE_VISIBLE_ROWS
+  // v1.58.0: ملخص الإنجاز «Completed · N actions · Xs» أُزيل من الجذور — صف ميكانيكي
+  // محاط بالدائرة الحمراء في لقطة المستخدم؛ العمل الحقيقي يظهر في صفوف الخط
+  // وبطاقات التسليم نفسها (لا عدّادات مكرّرة بعد الختام).
   const visible =
     streaming || foldedCount <= 0 || showAll
       ? rows
-      : [rows[0], <FoldRow key="fold" count={foldedCount} onShow={() => setShowAll(true)} />, ...rows.slice(foldedCount + 1)]
-
-  // ---------- ملخص الإنجاز (عدّادات حقيقية فقط — Part 7) ----------
-  const summary = !streaming && variant === 'agent' ? model.summary : null
+      : [rows[0], <FoldRow key="fold" count={foldedCount} onShow={() => setShowAll(true)} />, ...rows.slice(foldedCount + 1)].filter(
+          (row) => row !== null
+        )
 
   return (
     <div className={clsx(styles.timeline, variant === 'chat' && styles.timelineChat)} aria-label={t('actTimelineAria')}>
@@ -1199,20 +1210,6 @@ export const GemoActivityTimeline = memo(function GemoActivityTimeline({
       <div className={clsx(styles.items, variant === 'agent' && styles.rail)} role="list">
         {visible}
       </div>
-      {summary && summary.actions > 0 ? (
-        <div className={styles.summaryRow}>
-          {summary.files > 0
-            ? t('actCompletedSummary', {
-                actions: String(summary.actions),
-                files: String(summary.files),
-                time: formatSeconds(Math.max(1, Math.round(summary.durationMs / 1000))),
-              })
-            : t('actCompletedSummaryNoFiles', {
-                actions: String(summary.actions),
-                time: formatSeconds(Math.max(1, Math.round(summary.durationMs / 1000))),
-              })}
-        </div>
-      ) : null}
       {passThroughSteps.map((step) => (
         <div key={step.key}>{renderPassThrough(step)}</div>
       ))}

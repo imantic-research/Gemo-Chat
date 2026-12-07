@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import { repairModelJson } from '../agent/jsonRepair.js'
 
 /**
  * Interactive Response Engine（v1.0.8）
@@ -114,20 +115,44 @@ const parseOption = (value: unknown, index: number): InteractiveOption | null =>
  * - feature 默认 multi；其余默认单选。
  * 任何结构问题 → null（渲染层回退为普通代码块，绝不渲染坏卡）。
  */
+/**
+ * v1.58.0（لقطة الإنتاج «مايخرجش Question UI بل مخرجات JSON» — جذر التسامح）:
+ * النموذج يُخرج JSON البطاقة معطوبًا أحيانًا (فواصل زائدة / اقتباسات غير مرقأة
+ * داخل النصوص العربية) — parse الفوري كان يفشل → الرد يرتد كود-بلوك خامًا.
+ * الآن: JSON.parse → repairModelJson (نفس تسامح المحلّل النصي) قبل الحكم.
+ * أيضًا أنواع شائعة مقبولة: kind غير معروف يُطبَّع (question/clarify→clarify،
+ * options→choice، multi-select→feature) حتى لا تموت بطاقة سليمة البنية.
+ */
 export const parseInteractiveSpec = (raw: string): InteractiveSpec | null => {
   let value: unknown
   try {
     value = JSON.parse(raw)
   } catch {
-    return null
+    // v1.58.0: JSON بنمط النموذج (اقتباسات داخلية غير مرقأة / فواصل زائدة) — إصلاح متسامح
+    const repaired = repairModelJson(raw)
+    if (repaired === undefined) {
+      return null
+    }
+    value = repaired
   }
   if (typeof value !== 'object' || value === null) {
     return null
   }
   const record = value as Record<string, unknown>
-  const kind = KINDS.find((item) => item === record.kind)
+  // v1.58.0: kind غير معروف يُطبَّع بدل موت البطاقة — questions[]→clarify،
+  // multi→feature، options→choice (البنية السليمة تعرض دائمًا كأقرب بطاقة معروفة).
+  let kind = KINDS.find((item) => item === record.kind)
   if (!kind) {
-    return null
+    const hasQuestions = Array.isArray(record.questions) && record.questions.length > 0
+    if (hasQuestions) {
+      kind = 'clarify'
+    } else if (record.multi === true) {
+      kind = 'feature'
+    } else if (Array.isArray(record.options)) {
+      kind = 'choice'
+    } else {
+      return null
+    }
   }
   const question = asText(record.question, 200)
   if (!question) {

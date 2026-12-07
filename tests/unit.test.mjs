@@ -140,3 +140,67 @@ test('engine: session pin and explicit override win over the classifier', () => 
   // unset sessions keep the unified classifier path
   assert.equal(engine.resolveEngineForTurn('auto', 'auto', 'what is a monad?'), 'chat')
 })
+
+// ---------- v1.58.0: fence formats D/E/F — production leak root fix ----------
+const textToolCall = await loadUnit('src/services/agent/textToolCall')
+
+test('fence D: ```write_file with path/content becomes a real call and leaves the visible text', () => {
+  const reply = 'Here:\n\n```write_file\npath: gemo-ai.html\ncontent: "<!DOCTYPE html>\\n<html lang=\\"ar\\">"\n```\nDone.'
+  const scan = textToolCall.scanTextToolCalls(reply)
+  assert.equal(scan.calls.length, 1)
+  assert.equal(scan.calls[0].name, 'write_file')
+  const args = JSON.parse(scan.calls[0].arguments)
+  assert.equal(args.path, 'gemo-ai.html')
+  assert.ok(args.content.startsWith('<!DOCTYPE html>'))
+  assert.ok(!scan.cleaned.includes('write_file'))
+  assert.ok(scan.cleaned.includes('Done.'))
+})
+
+test('fence F: gemodoc fence with Arabic filename header delivers the .md via write_file', () => {
+  const reply = '```gemodoc\nfilename: نيموترون.md\n# نيموترون\n- البرمجة\n```'
+  const scan = textToolCall.scanTextToolCalls(reply)
+  assert.equal(scan.calls.length, 1)
+  assert.equal(scan.calls[0].name, 'write_file')
+  const args = JSON.parse(scan.calls[0].arguments)
+  assert.equal(args.path, 'نيموترون.md')
+  assert.ok(args.content.includes('# نيموترون'))
+  assert.equal(scan.cleaned.trim(), '')
+})
+
+test('fence E: text fence carrying path/content is a write_file call, not an empty text block', () => {
+  const reply = '```text\npath: neuron.md\ncontent: "# المنهج - شرح"\n```'
+  const scan = textToolCall.scanTextToolCalls(reply)
+  assert.equal(scan.calls.length, 1)
+  assert.equal(scan.calls[0].name, 'write_file')
+  assert.equal(JSON.parse(scan.calls[0].arguments).path, 'neuron.md')
+})
+
+test('fence E: json envelope {"name","arguments"} inside a json fence is a call', () => {
+  const reply = '```json\n{"name": "web_search", "arguments": {"query": "gemo"}}\n```'
+  const scan = textToolCall.scanTextToolCalls(reply)
+  assert.equal(scan.calls.length, 1)
+  assert.equal(scan.calls[0].name, 'web_search')
+})
+
+test('immunity: html/md/diff fences and fenceTools=false are never touched', () => {
+  const html = '```html\n<!DOCTYPE html>\n<html><body>hi</body></html>\n```'
+  const md = '```md\n# Title\nBody.\n```'
+  const diff = '```diff\n+++ b/index.html\n+<div>new</div>\n```'
+  const bare = '```\npath: not-a-file\n```'
+  for (const reply of [html, md, diff, bare]) {
+    const scan = textToolCall.scanTextToolCalls(reply)
+    assert.deepEqual(scan.calls, [])
+    assert.equal(scan.cleaned, reply)
+  }
+  const fence = '```write_file\npath: a.html\ncontent: "<b>x</b>"\n```'
+  const kept = textToolCall.scanTextToolCalls(fence, { fenceTools: false })
+  assert.deepEqual(kept.calls, [])
+  assert.equal(kept.cleaned, fence)
+})
+
+test('fence D: multiline quoted content and block scalars parse with real newlines', () => {
+  const reply = '```write_file\npath: page.html\ncontent: "<html>\n  <body>hi</body>\n</html>"\n```'
+  const scan = textToolCall.scanTextToolCalls(reply)
+  assert.equal(scan.calls.length, 1)
+  assert.equal(JSON.parse(scan.calls[0].arguments).content, '<html>\n  <body>hi</body>\n</html>')
+})

@@ -384,12 +384,21 @@
   border-top-right-radius: var(--dsl-code-block-border-radius);
 }
 
+/* v1.58.0（用户截图 «صندوق كود مقطوع» — RTL 页面里代码块从左端被截断的根修）:
+ * 代码块整体是 **LTR 盒** —— RTL（阿语）页面里旧盒继承 RTL，横向滚动的锚定边
+ * 在右端，长行代码的左侧开头被裁掉且滚动条初始在右。ChatGPT 同款：代码块
+ * 永远 LTR（标题左 / 动作右 / 滚动从左起），正文方向与容器方向互不干扰。 */
+.md-code-block {
+  direction: ltr;
+}
+
 .md-code-block > pre {
   font: var(--dsl-code-block-content-font);
   padding: 16px;
   margin: 0 !important;
-  white-space: pre-wrap;
-  word-break: break-all;
+  /* v1.58.0: white-space 交给外壳（CodeBlockContent data-wrap 通道）——
+   * 旧的强制 pre-wrap + break-all 与外壳 overflow-auto 冲突，产生
+   * 「既换行又横向溢出」的混合态，是截断观感的另一半根因。 */
 }
 
 .markdown-table-wrapper {

@@ -15,6 +15,7 @@ import {
   Settings as SettingsIcon,
   Sparkles,
   User,
+  Volume2,
 } from 'lucide-react'
 import { IconDownloadOutline16, IconUploadOutline14 } from '../base/icons.js'
 import {
@@ -31,6 +32,7 @@ import {
   setBrowserNotifications,
   setLocale,
   setLocation,
+  setSoundEnabled,
   setThemePreference,
   setTtsVoice,
   useSettings,
@@ -157,6 +159,11 @@ const SettingsContent = () => {
                   语言 / 朗读音色 / 位置保持原位。 */}
               <DarkModeRow />
               <FollowSystemRow />
+              {/* v1.58.0（用户命令 «ايقونة صوت تلك … اعملها زر تفعيل مثل موجودين في
+                  general … غير مكانها لي general»）：声音开关从输入行迁居「通用」——
+                  与 Dark mode / Auto-save 同一 SettingRow 骨架（图标+标题+描述+右端
+                  Switch），输入行不再有喇叭钮。 */}
+              <SoundRow />
               <AutoSaveRow />
               <BrowserNotificationsRow />
               <LocaleSetting />
@@ -338,6 +345,22 @@ const FollowSystemRow = () => {
       description={t('followSystemDesc')}
       checked={themePreference === 'system'}
       onChange={(value) => setThemePreference(value ? 'system' : theme === 'dark' ? 'dark' : 'light')}
+    />
+  )
+}
+
+/** v1.58.0：声音开关（Sound）—— 任务完成提示音的全局开关，从输入行喇叭钮
+ *  迁居「通用」（用户命令：与 Dark mode / Auto-save 同款干净行）。 */
+const SoundRow = () => {
+  const t = useTranslate()
+  const soundEnabled = useSettings((state) => state.soundEnabled)
+  return (
+    <SettingRow
+      Icon={Volume2}
+      label={t('soundLabel')}
+      description={t('soundDesc')}
+      checked={soundEnabled}
+      onChange={setSoundEnabled}
     />
   )
 }
