@@ -3279,8 +3279,33 @@ export const streamReply = async (sessionId: string, initial: AssistantMessage, 
                     // (2) v1.22.0 Canvas 画布（FilesPanel 眼睛打开的 tracker 画布）：
                     // 真实落盘内容追加为新版本并自动切换 —— 画布不再冻结在打开时刻
                     // （用户投诉 #2/#6：「改了但预览/代码没变」的直接来源）。
-                    const { syncArtifactFileVersion } = await import('../../../components/artifacts/artifactsPanelState.js')
-                    syncArtifactFileVersion(sessionId, result.fileBlock!.name, liveContent)
+                    // v1.57.0（用户命令 «preview يعني هو مش ريال تايم بيور» — 实时预览根修）：
+                    // 智能体真实落盘的网页文件（html/svg）→ 画布自动打开，用户从第一笔
+                    // 写入就实时看着页面生长 —— 不再等到 preview_run（18s+ 静默）才见
+                    // 「Preview ready」。语义与 Live Canvas 一致：用户手动打开的其它画布
+                    // 不被打扰；同一画布后续写入继续走 syncArtifactFileVersion（尊重草稿）。
+                    const artifactsState = await import('../../../components/artifacts/artifactsPanelState.js')
+                    const lowerName = result.fileBlock!.name.toLowerCase()
+                    const previewKind = lowerName.endsWith('.svg')
+                      ? ('svg' as const)
+                      : lowerName.endsWith('.html') || lowerName.endsWith('.htm')
+                        ? ('html' as const)
+                        : null
+                    if (previewKind) {
+                      const entryKey = `tracker-${sessionId}-${result.fileBlock!.name}`
+                      const canvasState = artifactsState.useArtifactsPanel.getState()
+                      if (canvasState.artifact?.entry !== entryKey) {
+                        artifactsState.openLiveArtifact(entryKey, {
+                          kind: previewKind,
+                          language: result.fileBlock!.language || (previewKind === 'svg' ? 'svg' : 'html'),
+                          code: liveContent,
+                        })
+                      } else {
+                        artifactsState.syncArtifactFileVersion(sessionId, result.fileBlock!.name, liveContent)
+                      }
+                    } else {
+                      artifactsState.syncArtifactFileVersion(sessionId, result.fileBlock!.name, liveContent)
+                    }
                   } catch {
                     /* 预览未打开 / 同步通道故障 —— 不影响主流程 */
                   }
@@ -4055,21 +4080,23 @@ export const streamReply = async (sessionId: string, initial: AssistantMessage, 
       )
     )
     // v1.0.2 阶段收尾安全网：循环无论以何种路径退出（停止 / 报错 / break），
-    // 仍处 active 的阶段一律按回复状态落定 —— 绝不让时间线在历史消息里
+    // 仍处 active 的阶段一律按「被打断」落定 —— 绝不让时间线在历史消息里
     // 永远亮着“进行中”（实测截图里卡死的 Error Recovery 就是这类漏网）。
+    // v1.57.0（用户命令 «يعلق ثم يقول Done» — 假完成根修）：active 阶段在收尾时
+    // 的唯一真实语义 = 工作被打断，与回复终态无关 —— 旧实现 reply=done 时把
+    // 没做完的阶段批量刷成 done（挂起后界面谎报「已完成」的直接根源）。正常
+    // 完成路径的所有阶段都在循环内就地落定；能活到这里的 active 阶段就是
+    // 没做完 —— 一律 failed + 如实标注（cancelled by user / interrupted）。
     reply = {
       ...reply,
       blocks: reply.blocks.map((block) => {
         if (block.type !== 'agent_stage' || block.status !== 'active') {
           return block
         }
-        const settled: 'done' | 'failed' = reply.status === 'done' ? 'done' : 'failed'
         return {
           ...block,
-          status: settled,
-          ...(settled === 'failed' && !block.detail
-            ? { detail: reply.status === 'stopped' ? 'cancelled by user' : 'interrupted' }
-            : {}),
+          status: 'failed' as const,
+          ...(block.detail ? {} : { detail: reply.status === 'stopped' ? 'cancelled by user' : 'interrupted' }),
           endedAt: Date.now(),
         }
       }),

@@ -631,6 +631,8 @@ export const en = {
   artifactPanelTitle: 'Preview',
   artifactPreviewButton: 'Preview',
   artifactDownload: 'Download',
+  // v1.57.0 — canvas header overflow menu (reference header: tabs + one menu + close)
+  artifactMore: 'More actions',
   artifactPrintPdf: 'Print / PDF',
   artifactRefresh: 'Refresh preview',
 
@@ -1257,6 +1259,8 @@ export const en = {
   previewStalledBody: 'The preview did not finish loading. Open it in a new tab to check it.',
   // v1.56.0 — Skills page tabs (reference image 2)
   skillsTabAll: 'All',
+  // v1.57.0 — «زيلها Created»: filter tab for skills actually created in this workspace
+  skillsTabCreated: 'Created',
   skillsTabPersonal: 'Personal',
   skillsTabShared: 'Shared with me',
   skillsTabWorkspace: 'Workspace',

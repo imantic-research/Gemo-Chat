@@ -479,6 +479,12 @@ const ThinkingRow = ({
         </span>
         {reason && !generatingPhase ? <span className={styles.rowReasonInline}>{reason}</span> : null}
         {seconds > 0 && !generatingPhase ? <span className={styles.rowMeta}>{formatSeconds(seconds)}</span> : null}
+        {/* v1.57.0（活性计数 · بلا تقدم مزيّف）：طور «Generating response…» الصامت
+            يحمل عدّاد الثواني الحقيقي منذ آخر حدث（lastBlock.endedAt）—— النافذة
+            الصامتة بين الجولات صارت حية ومحسوسة بدل تجمّد يُقرأ كانهزام. */}
+        {generatingPhase && lastBlock?.endedAt !== undefined && now > lastBlock.endedAt ? (
+          <span className={styles.rowMeta}>{formatActivityDuration(lastBlock.endedAt, now)}</span>
+        ) : null}
       </div>
       {/* v1.49.0: انتقال الطي عبر grid-template-rows (0fr ↔ 1fr) — سلس بلا قياس JS */}
       <div className={clsx(styles.thinkingCollapse, open && styles.thinkingCollapseOpen)} aria-hidden={!open}>
@@ -1062,7 +1068,27 @@ export const GemoActivityTimeline = memo(function GemoActivityTimeline({
   // ---------- الرأس: العملية الحية أو «Generating response…» (Part 3/8) ----------
   const active = model.active
   const headerLabel = active ? labelOf(active, t) : streaming ? liveTitle : undefined
-  const headerSince = active?.startedAt ?? undefined
+  // v1.57.0（用户命令 «وقف بقي طول و بعدين فرد وقت ضهرت ورا بعض» — 活性计数）：
+  // 无活跃操作时的静默窗口也要诚实可感 —— 计时起点 = 最后一个真实事件的时刻
+  // （不是伪造进度，是真实的「距上一步已过 Ns」）。旧实现静默窗口头部只有静态
+  // 文案、无计时 —— 用户分不清「在工作」和「挂死了」（18s 冻结就是这类）。
+  const lastEventAt = useMemo(() => {
+    let latest = 0
+    for (const item of model.items) {
+      for (const child of item.children ?? []) {
+        const childAt = child.endedAt ?? child.startedAt ?? 0
+        if (childAt > latest) {
+          latest = childAt
+        }
+      }
+      const at = item.endedAt ?? item.startedAt ?? 0
+      if (at > latest) {
+        latest = at
+      }
+    }
+    return latest > 0 ? latest : undefined
+  }, [model.items])
+  const headerSince = active?.startedAt ?? (streaming ? lastEventAt : undefined)
   // v1.45.0（用户规格 7 «لا تستخدم مؤشر الكتابة العادي أثناء توليد الصورة»）：
   // 本轮唯一活动 = 进行中的图片块 → 头部 SquaresLoader/标题整体隐藏，
   // 占位画布（ImageCard）是唯一指示器 —— ChatGPT Images 同款静默。
@@ -1081,7 +1107,7 @@ export const GemoActivityTimeline = memo(function GemoActivityTimeline({
   const thinkingCarriesPhase =
     !active && streaming && !imageOnlyInFlight && headerLabel === t('actGeneratingResponse') && lastThinkingItemId !== undefined
   const headerElapsed =
-    streaming && headerSince !== undefined && now > headerSince
+    streaming && headerSince !== undefined && now > headerSince && !thinkingCarriesPhase
       ? formatActivityDuration(headerSince, now)
       : undefined
 

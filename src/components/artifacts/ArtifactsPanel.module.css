@@ -37,15 +37,58 @@
   border-bottom: 1px solid var(--dsw-alias-border-l2);
 }
 
-/* v1.54.0（参考图）：预览面标题 —— 文件名一行，13.5px/600，右侧留白给动作区 */
-.fileLine {
+/* v1.54.0（参考图）：预览面标题 —— 文件名回到头部；v1.57.0 头部重建后文件名
+   与图标标签组同一行（folder/code 标签 → 文件名 → 动作），窄屏截断不重叠 */
+.titleRow {
   display: flex;
   align-items: center;
+  gap: 8px;
   min-width: 0;
-  padding-inline: 2px;
 }
 
+/* v1.57.0（参考图同款）：[folder][code] 图标标签组 —— 左侧、图标专用、
+   选中态用浅底胶囊（参考截图 2 顶部的两枚方块图标）。 */
+.viewTabs {
+  display: flex;
+  flex-shrink: 0;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 9px;
+  background: var(--dsw-specific-selector);
+}
+
+.viewTab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 24px;
+  border: none;
+  border-radius: 7px;
+  background: none;
+  color: var(--dsw-alias-label-secondary);
+  cursor: pointer;
+  user-select: none;
+  outline: none;
+  transition:
+    background-color var(--ds-transition-duration) var(--ds-ease-in-out),
+    color var(--ds-transition-duration) var(--ds-ease-in-out),
+    box-shadow var(--ds-transition-duration) var(--ds-ease-in-out);
+}
+
+.viewTab:hover {
+  color: var(--dsw-alias-label-primary);
+}
+
+.viewTab[aria-selected='true'] {
+  background: var(--dsw-alias-button-elevated-fill);
+  color: var(--dsw-alias-label-primary);
+  box-shadow: var(--dsw-shadow-lv3);
+}
+
+/* 文件名：标签组右侧、可截断、窄屏绝不挤进动作区 */
 .fileName {
+  flex: 1;
   min-width: 0;
   overflow: hidden;
   white-space: nowrap;
@@ -54,14 +97,6 @@
   line-height: 20px;
   font-weight: 600;
   color: var(--dsw-alias-label-primary);
-}
-
-.titleRow {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  min-width: 0;
 }
 
 /* 编辑未保存：轻提示条（保存 / 丢弃）—— 只在改动时出现 */

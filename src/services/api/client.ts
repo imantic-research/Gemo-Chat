@@ -219,29 +219,42 @@ export async function* streamMessage(
   if (!response.body || !contentType.includes('text/event-stream')) {
     throw await readErrorResponse(response, 'protocol', '')
   }
-  for await (const { event: eventName, data } of readServerSentEvents(response.body, signal)) {
-    let payload: unknown
-    try {
-      payload = JSON.parse(data)
-    } catch {
-      if (eventName !== 'error') {
+  // v1.57.0：SSE 计时僵死（字节空闲 / 事件僵死 —— keep-alive 注释不救活后者）
+  // 统一归入可恢复 timeout，与 OpenAI 兼容路径同一恢复语义（自动重发/如实报错）。
+  try {
+    for await (const { event: eventName, data } of readServerSentEvents(response.body, signal)) {
+      let payload: unknown
+      try {
+        payload = JSON.parse(data)
+      } catch {
+        if (eventName !== 'error') {
+          continue
+        }
+      }
+      if (isErrorBody(payload)) {
+        throw new ApiError('stream', payload.error.message)
+      }
+      if (eventName === 'error') {
+        throw new ApiError('stream', data)
+      }
+      const event = readMessageEvent(payload)
+      if (!event) {
         continue
       }
+      yield event
+      if (event.type === 'message_stop') {
+        return
+      }
     }
-    if (isErrorBody(payload)) {
-      throw new ApiError('stream', payload.error.message)
+  } catch (error) {
+    if (signal.aborted || error instanceof ApiError) {
+      throw error
     }
-    if (eventName === 'error') {
-      throw new ApiError('stream', data)
+    const message = error instanceof Error ? error.message : String(error)
+    if (/SSE stream (idle|event-stall)/i.test(message)) {
+      throw new ApiError('timeout', `Stream stalled (SSE ${/event-stall/i.test(message) ? 'event-stall' : 'idle'} timeout). ${message}`)
     }
-    const event = readMessageEvent(payload)
-    if (!event) {
-      continue
-    }
-    yield event
-    if (event.type === 'message_stop') {
-      return
-    }
+    throw error
   }
   // 服务端没有提供错误内容时保持为空，不推测断流原因。
   throw new ApiError('interrupted', '')

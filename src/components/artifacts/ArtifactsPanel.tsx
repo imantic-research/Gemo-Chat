@@ -7,10 +7,12 @@ import {
   IconCopyOutline16,
   IconDownloadOutline16,
   IconEditOutline16,
+  IconEllipsisOutline16,
   IconRefreshOutline16,
   IconRightUpOutline14,
 } from '../base/icons.js'
 import { IconButton } from '../base/IconButton.js'
+import { Menu } from '../base/Menu.js'
 import { PanelResizeHandle } from '../base/PanelResizeHandle.js'
 import { usePanelResize } from '../base/panelResize.js'
 import { useIsMobile } from '../../app/viewport.js'
@@ -22,8 +24,8 @@ import { diffLines, type DiffLine } from '../../utils/format.js'
 import { Markdown } from '../markdown/Markdown.js'
 // v1.46.0（统一画布）：幻灯片运行时 —— slide 类 HTML 自动获得导航/全屏/导出 PDF
 import { injectDeckRuntime } from '../../services/preview/deckRuntime.js'
-// v1.46.0：打印/导出 PDF（lucide 图标 —— 用户铁律：不自绘图标）
-import { Printer } from 'lucide-react'
+// v1.46.0：打印/导出 PDF + 文件夹视图图标（lucide —— 用户铁律：不自绘图标）
+import { Folder, Printer } from 'lucide-react'
 // v1.56.0：سطح معاينة واحد لكل المسارات (سكيلتون/فشل/إطار بمنطق واحد)
 import { PreviewSurface } from './PreviewSurface.js'
 import {
@@ -247,15 +249,36 @@ export const ArtifactsPanel = () => {
         />
       ) : null}
       <div className={styles.header}>
-        {/* v1.54.0（用户规格 · 参考图）：文件名回到头部（左），作为预览面的标题；
-            右侧动作不变。旧极简头没有名字，同一面板里分不清在看哪个文件。 */}
-        <div className={styles.fileLine} title={artifact.entry}>
-          <span className={styles.fileName}>{fileName}</span>
-        </div>
+        {/* v1.57.0（参考图 · إصلاح الأيقونات من الجذور）：头部重建 —— 左侧
+            [folder][code] 图标标签组（参考图同款），其后文件名；右侧只留三个动作：
+            编辑 / 溢出菜单（打印·新窗口·刷新·下载·复制）/ 关闭。旧实现 7–8 个
+            图标挤一行（窄屏直接叠进文件名 —— 用户红圈实测）。 */}
         <div className={styles.titleRow}>
-          {/* v1.55.0（参考图 · دقة）：单一工具栏 —— 旧三段式标签组（Preview / Edit /
-              Code）整体退役；编辑改为图标钮，代码 ⇄ 预览由右侧 <> 一键切换。
-              头部只有文件名 + 图标行，与参考图一致。 */}
+          <div className={styles.viewTabs} role="tablist" aria-label={t('artifactTabPreview')}>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={tab !== 'code'}
+              className={clsx(styles.viewTab, tab !== 'code' && styles.viewTabActive)}
+              aria-label={t('artifactTabPreview')}
+              title={t('artifactTabPreview')}
+              onClick={() => setTab('preview')}
+            >
+              <Folder size={15} strokeWidth={1.8} />
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={tab === 'code'}
+              className={clsx(styles.viewTab, tab === 'code' && styles.viewTabActive)}
+              aria-label={t('artifactTabCode')}
+              title={t('artifactTabCode')}
+              onClick={() => setTab(tab === 'code' ? 'preview' : 'code')}
+            >
+              <IconCodeOutline16 />
+            </button>
+          </div>
+          <span className={styles.fileName} title={artifact.entry}>{fileName}</span>
           <div className={styles.actions}>
             <IconButton
               icon={<IconEditOutline16 />}
@@ -265,34 +288,35 @@ export const ArtifactsPanel = () => {
               aria-pressed={tab === 'edit'}
               onClick={() => setTab(tab === 'edit' ? 'preview' : 'edit')}
             />
-            {/* v1.54.0：代码开关（参考图右侧 <> 图标）—— 预览 ⇄ 代码一键切换 */}
-            <IconButton
-              icon={<IconCodeOutline16 />}
-              tooltip={tab === 'code' ? t('artifactTabPreview') : t('artifactTabCode')}
-              tooltipPlacement="bottom"
-              aria-label={tab === 'code' ? t('artifactTabPreview') : t('artifactTabCode')}
-              aria-pressed={tab === 'code'}
-              onClick={() => setTab(tab === 'code' ? 'preview' : 'code')}
-            />
-            {artifact.kind === 'html' ? (
-              <IconButton icon={<Printer size={15} strokeWidth={1.8} />} tooltip={t('artifactPrintPdf')} tooltipPlacement="bottom" aria-label={t('artifactPrintPdf')} onClick={printFrame} />
-            ) : null}
-            <IconButton icon={<IconRightUpOutline14 />} tooltip={t('artifactOpenNew')} tooltipPlacement="bottom" aria-label={t('artifactOpenNew')} onClick={openInNewTab} />
-            <IconButton icon={<IconRefreshOutline16 />} tooltip={t('artifactRefresh')} tooltipPlacement="bottom" aria-label={t('artifactRefresh')} onClick={() => setReloadKey((key) => key + 1)} />
-            <IconButton icon={<IconDownloadOutline16 />} tooltip={t('artifactDownload')} tooltipPlacement="bottom" aria-label={t('artifactDownload')} onClick={download} />
-            <IconButton
-              icon={<IconCopyOutline16 />}
-              tooltip={t('copy')}
-              tooltipPlacement="bottom"
-              aria-label={t('copy')}
-              onClick={async () => {
-                if (await copyText(code)) {
-                  showToast({ key: 'copied' })
-                } else {
-                  showToast({ key: 'copyFailed' })
-                }
-              }}
-            />
+            <Menu
+              options={[
+                ...(artifact.kind === 'html'
+                  ? [{ key: 'print', label: t('artifactPrintPdf'), icon: <Printer size={15} strokeWidth={1.8} />, onSelect: printFrame }]
+                  : []),
+                { key: 'open', label: t('artifactOpenNew'), icon: <IconRightUpOutline14 />, onSelect: openInNewTab },
+                { key: 'refresh', label: t('artifactRefresh'), icon: <IconRefreshOutline16 />, onSelect: () => setReloadKey((key) => key + 1) },
+                { key: 'download', label: t('artifactDownload'), icon: <IconDownloadOutline16 />, onSelect: download },
+                {
+                  key: 'copy',
+                  label: t('copy'),
+                  icon: <IconCopyOutline16 />,
+                  onSelect: () => {
+                    void copyText(code).then((ok) => showToast(ok ? { key: 'copied' } : { key: 'copyFailed' }))
+                  },
+                },
+              ]}
+            >
+              {({ open, toggle }) => (
+                <IconButton
+                  icon={<IconEllipsisOutline16 />}
+                  tooltip={t('artifactMore')}
+                  tooltipPlacement="bottom"
+                  aria-label={t('artifactMore')}
+                  aria-expanded={open}
+                  onClick={toggle}
+                />
+              )}
+            </Menu>
             <IconButton
               icon={<IconCloseOutline16 />}
               aria-label={t('close')}

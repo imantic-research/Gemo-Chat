@@ -611,6 +611,8 @@ export const zh = {
   artifactPanelTitle: '预览',
   artifactPreviewButton: '预览',
   artifactDownload: '下载',
+  // v1.57.0 — 画布头部溢出菜单（参考头部：标签组 + 一个菜单 + 关闭）
+  artifactMore: '更多操作',
   artifactPrintPdf: '打印 / PDF',
   artifactRefresh: '刷新预览',
 
@@ -1227,6 +1229,8 @@ export const zh = {
   previewStalledBody: '预览未能完成加载，可在新标签页中打开检查。',
   // v1.56.0 — 技能页签
   skillsTabAll: '全部',
+  // v1.57.0 — «زيلها Created»：本工作区真实创建过的技能筛选页签
+  skillsTabCreated: '已创建',
   skillsTabPersonal: '个人',
   skillsTabShared: '共享给我',
   skillsTabWorkspace: '工作区',

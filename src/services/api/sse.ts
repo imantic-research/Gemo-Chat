@@ -112,23 +112,42 @@ export const DEFAULT_SSE_IDLE_TIMEOUT_MS = 45_000
 /** v1.56.0：首字节上限 —— 连接建立后长时间一个字节都没有（代理/上游僵死），
  *  比「中途停顿」更该被快速判定；推理模型正常思考会立刻发首帧，不会误伤。 */
 export const DEFAULT_SSE_FIRST_BYTE_TIMEOUT_MS = 25_000
+/**
+ * v1.57.0（用户命令 «مزالت مشكله تعليق في جذور المره هذه» — 挂起根修 · 事件层）：
+ * 真实事件空闲上限 —— 字节空闲计时会被网关的 keep-alive 心跳（`: ping` 注释行、
+ * 空帧）不断重置：连接「活着」但模型几百秒不产出任何事件，界面冻结在上一帧
+ * （用户实测：verification 完成后冻结 18s+ 才突然全部蹦出）。现在：字节计时之外
+ * 再加一层「真实 SSE 事件」计时 —— 注释/空帧只算字节，不算事件；真实事件
+ * （有 data 的行）超过该窗口没到 → 判定僵死，抛同样的可恢复错误走自动重发。
+ * 推理模型的长思考每个思考增量都是真实事件，不会误伤。
+ */
+export const DEFAULT_SSE_EVENT_IDLE_TIMEOUT_MS = 45_000
 
 export async function* readServerSentEvents(
   stream: ReadableStream<Uint8Array>,
   signal?: AbortSignal,
   idleTimeoutMs: number = DEFAULT_SSE_IDLE_TIMEOUT_MS,
   /** 每次真实收到字节时回调 —— 界面据此显示真实的静默时长（不是伪造进度）。 */
-  onBeat?: () => void
+  onBeat?: () => void,
+  /** v1.57.0：真实事件空闲上限（keep-alive 注释不重置它）；undefined = 45s */
+  eventIdleTimeoutMs: number = DEFAULT_SSE_EVENT_IDLE_TIMEOUT_MS
 ): AsyncGenerator<ServerSentEvent> {
   const reader = stream.getReader()
   let sawFirstByte = false
   let idleTimer: ReturnType<typeof setTimeout> | null = null
+  // v1.57.0：真实事件层计时 —— 与字节层独立；只有「有 data 的真实事件」重置它。
+  let eventTimer: ReturnType<typeof setTimeout> | null = null
+  let sawFirstEvent = false
   const onAbort = () => {
     reader.cancel(signal?.reason).catch(() => {})
     // 唤醒可能正阻塞在 reader.read() 的等待（计时器路径）
     if (idleTimer) {
       clearTimeout(idleTimer)
       idleTimer = null
+    }
+    if (eventTimer) {
+      clearTimeout(eventTimer)
+      eventTimer = null
     }
   }
   signal?.addEventListener('abort', onAbort, { once: true })
@@ -148,11 +167,50 @@ export async function* readServerSentEvents(
         reader.cancel().catch(() => {})
       }, idleTimeoutMs)
     })
+  const eventReject = (window: number) =>
+    new Promise<never>((_, reject) => {
+      eventTimer = setTimeout(() => {
+        eventTimer = null
+        // 与字节层同一顺序约定：先 reject 再 cancel（防 read() 以 done:true 抢先
+        // 被误判成流正常结束）。
+        reject(
+          new Error(
+            sawFirstEvent
+              ? `SSE stream event-stall: no real event for ${Math.round(window / 1000)}s (keep-alive bytes only) — the upstream appears hung.`
+              : `SSE stream event-stall before first event: nothing actionable for ${Math.round(window / 1000)}s.`
+          )
+        )
+        reader.cancel().catch(() => {})
+      }, window)
+    })
+  /**
+   * v1.57.0：事件层窗口 —— 绝对死线语义（与字节层的滑动窗口相反）：武一次只
+   * 按武入时刻的窗口倒数，keep-alive 字节不重置它；只有真实事件把它清空。
+   * 计时 promise 进入每次迭代的竞速池（拒绝有消费者，绝不产生未处理拒绝）。
+   */
+  let eventRacePromise: Promise<never> | null = null
+  const armEventWindow = (window: number): Promise<never> => {
+    if (eventTimer) {
+      clearTimeout(eventTimer)
+      eventTimer = null
+    }
+    const deadline = eventReject(window)
+    // 竞速池会消费这个 promise；这里的兜底捕获只防「迭代间悬挂拒绝」告警。
+    deadline.catch(() => {})
+    return deadline
+  }
   try {
     for (;;) {
       // v1.56.0：首字节窗口与中途空闲窗口分开计时 —— 首字节 25s，之后每笔
       // chunk 重置 45s。超时错误带上真实等待秒数，上层可如实显示/重试。
+      // v1.57.0：事件层窗口与字节层并行 —— 竞速池里多一个 reject 源。
       const window = sawFirstByte ? idleTimeoutMs : Math.min(idleTimeoutMs, DEFAULT_SSE_FIRST_BYTE_TIMEOUT_MS)
+      if (eventRacePromise === null) {
+        // 绝对死线：只在未武装时按当前窗口武装（keep-alive 字节不重置）。
+        eventRacePromise = armEventWindow(
+          sawFirstEvent ? eventIdleTimeoutMs : Math.min(eventIdleTimeoutMs, DEFAULT_SSE_FIRST_BYTE_TIMEOUT_MS)
+        )
+      }
       const { done, value } = await Promise.race([
         reader.read(),
         idleReject(
@@ -160,6 +218,7 @@ export async function* readServerSentEvents(
             ? `SSE stream idle: no data received for ${Math.round(window / 1000)}s — the connection appears stalled.`
             : `SSE stream stalled before first byte: nothing received for ${Math.round(window / 1000)}s.`
         ),
+        eventRacePromise,
       ])
       if (idleTimer) {
         clearTimeout(idleTimer)
@@ -167,18 +226,37 @@ export async function* readServerSentEvents(
       }
       if (done) {
         finished = true
-        yield* decoder.push(textDecoder.decode())
-        yield* decoder.end()
+        const finalEvents = [...decoder.push(textDecoder.decode()), ...decoder.end()]
+        if (eventTimer) {
+          clearTimeout(eventTimer)
+          eventTimer = null
+        }
+        eventRacePromise = null
+        yield* finalEvents
         return
       }
       sawFirstByte = true
       onBeat?.()
-      yield* decoder.push(textDecoder.decode(value, { stream: true }))
+      const events = decoder.push(textDecoder.decode(value, { stream: true }))
+      if (events.length > 0) {
+        // v1.57.0：真实事件（有 data 的行）→ 清空事件层死线，下一轮按完整窗口重新武装
+        sawFirstEvent = true
+        if (eventTimer) {
+          clearTimeout(eventTimer)
+          eventTimer = null
+          eventRacePromise = null
+        }
+      }
+      yield* events
     }
   } finally {
     if (idleTimer) {
       clearTimeout(idleTimer)
       idleTimer = null
+    }
+    if (eventTimer) {
+      clearTimeout(eventTimer)
+      eventTimer = null
     }
     signal?.removeEventListener('abort', onAbort)
     if (!finished) {

@@ -726,6 +726,8 @@ export async function* streamOpenAIMessage(
     // v1.20.1：SSE 空闲超时（readServerSentEvents 抛出）按阶段如实区分 ——
     // 未收到任何字节 → 「首响应」超时；收到过字节 → 「流中空闲」超时。
     // 绝不笼统报「网络错误 / 服务商离线」。
+    // v1.57.0：事件层僵死（keep-alive 字节仍在流动但没有任何真实 SSE 事件）——
+    // 同样归入可恢复 timeout（与字节层同一恢复路径：自动重发/如实报错）。
     const message = error instanceof Error ? error.message : String(error)
     if (/SSE stream idle/i.test(message)) {
       throw new ApiError(
@@ -733,6 +735,12 @@ export async function* streamOpenAIMessage(
         sawStreamBytes
           ? `Stream stalled: no data received mid-stream (idle timeout). ${message}`
           : `First-response timeout: the server accepted the connection but never sent a single event. ${message}`
+      )
+    }
+    if (/SSE stream event-stall/i.test(message)) {
+      throw new ApiError(
+        'timeout',
+        `Stream hung: keep-alive bytes kept flowing but the model produced no real events (event-stall timeout). ${message}`
       )
     }
     throw classifyNetworkFailure(error)

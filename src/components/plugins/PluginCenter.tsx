@@ -35,7 +35,7 @@ const skillPromptSummary = (prompt: string): string => {
   return line.length > SKILL_SUMMARY_MAX ? `${line.slice(0, SKILL_SUMMARY_MAX).trimEnd()}…` : line
 }
 
-type SkillTab = 'all' | 'personal' | 'builtin'
+type SkillTab = 'all' | 'created' | 'personal' | 'builtin'
 
 const SkillRow = ({ id }: { id: string }) => {
   const skill = useIntegrations((state) => state.skills.find((entry) => entry.id === id))
@@ -77,7 +77,7 @@ export const PluginCenter = () => {
             skill.prompt.toLowerCase().includes(normalizedQuery)
         )
         .filter((skill) =>
-          tab === 'all' ? true : tab === 'personal' ? !skill.builtIn : skill.builtIn
+          tab === 'all' ? true : tab === 'created' ? skill.createdAt > 0 && !skill.builtIn : tab === 'personal' ? !skill.builtIn : skill.builtIn
         )
         .slice()
         .sort((a, b) => Number(b.enabled) - Number(a.enabled))
@@ -87,6 +87,10 @@ export const PluginCenter = () => {
 
   const tabs: { id: SkillTab; label: string }[] = [
     { id: 'all', label: t('skillsTabAll') },
+    // v1.57.0（用户命令 «زيلها Created»）：参考图筛选行加 «Created» —— 本工作区
+    // 真实创建过的技能（skill_save 落库、createdAt > 0、非内置）。空分组如实显示
+    // 空态文案，绝不拿内置技能充数。
+    { id: 'created', label: t('skillsTabCreated') },
     { id: 'personal', label: t('skillsTabPersonal') },
     { id: 'builtin', label: t('skillsTabBuiltin') },
   ]
@@ -154,7 +158,7 @@ export const PluginCenter = () => {
           <div className={styles.empty}>
             {query.trim()
               ? t('skillsEmptyTitle')
-              : tab === 'personal'
+              : tab === 'personal' || tab === 'created'
                 ? t('skillsEmptyTab')
                 : t('pluginsEmptySkills')}
           </div>
