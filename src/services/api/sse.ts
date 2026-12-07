@@ -108,14 +108,20 @@ export class ServerSentEventDecoder {
  * 在 1 分钟内被判定（旧值用户要白等 2 分钟）；超时仍走 networkAutoRetry 自动重发
  * （timeout 属于 isRecoverableNetworkError），已收过内容则如实报错 + 可重试。
  */
-export const DEFAULT_SSE_IDLE_TIMEOUT_MS = 60_000
+export const DEFAULT_SSE_IDLE_TIMEOUT_MS = 45_000
+/** v1.56.0：首字节上限 —— 连接建立后长时间一个字节都没有（代理/上游僵死），
+ *  比「中途停顿」更该被快速判定；推理模型正常思考会立刻发首帧，不会误伤。 */
+export const DEFAULT_SSE_FIRST_BYTE_TIMEOUT_MS = 25_000
 
 export async function* readServerSentEvents(
   stream: ReadableStream<Uint8Array>,
   signal?: AbortSignal,
-  idleTimeoutMs: number = DEFAULT_SSE_IDLE_TIMEOUT_MS
+  idleTimeoutMs: number = DEFAULT_SSE_IDLE_TIMEOUT_MS,
+  /** 每次真实收到字节时回调 —— 界面据此显示真实的静默时长（不是伪造进度）。 */
+  onBeat?: () => void
 ): AsyncGenerator<ServerSentEvent> {
   const reader = stream.getReader()
+  let sawFirstByte = false
   let idleTimer: ReturnType<typeof setTimeout> | null = null
   const onAbort = () => {
     reader.cancel(signal?.reason).catch(() => {})
@@ -144,11 +150,15 @@ export async function* readServerSentEvents(
     })
   try {
     for (;;) {
-      // 读空闲超时：任一 chunk 到达即重置计时器
+      // v1.56.0：首字节窗口与中途空闲窗口分开计时 —— 首字节 25s，之后每笔
+      // chunk 重置 45s。超时错误带上真实等待秒数，上层可如实显示/重试。
+      const window = sawFirstByte ? idleTimeoutMs : Math.min(idleTimeoutMs, DEFAULT_SSE_FIRST_BYTE_TIMEOUT_MS)
       const { done, value } = await Promise.race([
         reader.read(),
         idleReject(
-          `SSE stream idle: no data received for ${Math.round(idleTimeoutMs / 1000)}s — the connection appears stalled.`
+          sawFirstByte
+            ? `SSE stream idle: no data received for ${Math.round(window / 1000)}s — the connection appears stalled.`
+            : `SSE stream stalled before first byte: nothing received for ${Math.round(window / 1000)}s.`
         ),
       ])
       if (idleTimer) {
@@ -161,6 +171,8 @@ export async function* readServerSentEvents(
         yield* decoder.end()
         return
       }
+      sawFirstByte = true
+      onBeat?.()
       yield* decoder.push(textDecoder.decode(value, { stream: true }))
     }
   } finally {

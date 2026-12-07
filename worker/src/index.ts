@@ -251,10 +251,17 @@ const proxyChatStream = (
   // only starts reading after the Response is handed out.
   const scanner = (async (): Promise<UsageScanResult> => {
     const decoder = new TextDecoder();
+    const encoder = new TextEncoder();
     let line = '';
     let usage: { prompt: number; completion: number } | null = null;
+    let pingTimer: ReturnType<typeof setInterval> | null = null;
     try {
       const reader = upstream.body!.getReader();
+      // v1.56.0: keep the SSE wire warm while a reasoning model is silent —
+      // prevents the browser idle watchdog from declaring a healthy stream dead.
+      pingTimer = setInterval(() => {
+        writer.write(encoder.encode(': ping\n\n')).catch(() => undefined);
+      }, 12_000);
       for (;;) {
         const { done, value } = await reader.read();
         if (done) break;
@@ -273,6 +280,9 @@ const proxyChatStream = (
     } catch {
       /* upstream aborted — quota for what already streamed is still recorded */
     } finally {
+      if (pingTimer) {
+        clearInterval(pingTimer);
+      }
       try {
         await writer.close();
       } catch {
@@ -378,6 +388,11 @@ const streamWorkersAi = (
     let buffer = '';
     try {
       const reader = upstream.getReader();
+      // v1.56.0: keep the SSE wire warm while a reasoning model is silent —
+      // prevents the browser idle watchdog from declaring a healthy stream dead.
+      const pingTimer = setInterval(() => {
+        writer.write(encoder.encode(': ping\n\n')).catch(() => undefined);
+      }, 12_000);
       for (;;) {
         const { done, value } = await reader.read();
         if (done) break;
@@ -420,6 +435,7 @@ const streamWorkersAi = (
             chatChunkFrame({}, 'stop', finalUsage)
           ),
         );
+        clearInterval(pingTimer);
         await writer.write(encoder.encode('data: [DONE]\n\n'));
         await writer.close();
       } catch {
@@ -627,6 +643,11 @@ const streamOpenRouter = (
     let usage: { prompt: number; completion: number } | null = null;
     try {
       const reader = upstream.body!.getReader();
+      // v1.56.0: keep the SSE wire warm while a reasoning model is silent —
+      // prevents the browser idle watchdog from declaring a healthy stream dead.
+      const pingTimer = setInterval(() => {
+        writer.write(encoder.encode(': ping\n\n')).catch(() => undefined);
+      }, 12_000);
       for (;;) {
         const { done, value } = await reader.read();
         if (done) break;
@@ -647,6 +668,7 @@ const streamOpenRouter = (
       /* upstream aborted — quota for what already streamed is recorded */
     } finally {
       try {
+        clearInterval(pingTimer);
         await writer.write(encoder.encode('data: [DONE]\n\n'));
         await writer.close();
       } catch {

@@ -16,7 +16,8 @@ import { usePanelResize } from '../base/panelResize.js'
 import { useIsMobile } from '../../app/viewport.js'
 import { formatBytes } from '../../services/chat/fileDelivery.js'
 import { assembleProjectDocument, releaseProjectBlobs } from '../../services/preview/webPreview.js'
-import { PreviewSkeleton } from './PreviewSkeleton.js'
+// v1.56.0：نفس سطح المعاينة الموحّد المستخدم في لوحة الـArtifact — مسار واحد.
+import { PreviewSurface } from './PreviewSurface.js'
 import {
   appendConsoleLine,
   clearConsole,
@@ -80,7 +81,6 @@ export const WebProjectPanel = () => {
   // 写入收敛（静默窗 / 回合结束）→ 提交最终文档 + 揭幕动画（fade + scale + blur）。
   const building = useWebProject((state) => state.building)
   const [view, setView] = useState<'preview' | 'edit'>('preview')
-  const [frameLoading, setFrameLoading] = useState(true)
   const [editorDraft, setEditorDraft] = useState<string | null>(null)
   const linesRef = useRef<HTMLDivElement | null>(null)
   // 钩子序稳定：面板关闭时也保持同一顺序
@@ -133,7 +133,6 @@ export const WebProjectPanel = () => {
       setAssembleEmpty(false)
       setSettledDoc(doc)
       setBuildSeq((seq) => seq + 1)
-      setFrameLoading(true)
     } else if (!doc) {
       setAssembleEmpty(true)
     }
@@ -159,28 +158,6 @@ export const WebProjectPanel = () => {
     window.addEventListener('message', onMessage)
     return () => window.removeEventListener('message', onMessage)
   }, [project, settledDoc, runId])
-
-  // 预览重载进入加载态
-  useEffect(() => {
-    if (view === 'preview') {
-      setFrameLoading(true)
-    }
-  }, [settledDoc, view])
-
-  // v1.46.0：骨架三阶段 —— show（等待）→ exit（240ms 淡出收场）→ hidden（卸载）。
-  // 就绪的一瞬 iframe 已在骨架下方开始揭幕动画，骨架淡出交出视觉焦点 ——
-  // 用户命令的 «يختفي بيي انميشين احترافي سكيلتون و يصهر تصميم او صفحه»。
-  const previewReady = !building && !frameLoading && Boolean(settledDoc)
-  const [skeletonStage, setSkeletonStage] = useState<'show' | 'exit' | 'hidden'>('show')
-  useEffect(() => {
-    if (!previewReady) {
-      setSkeletonStage('show')
-      return
-    }
-    setSkeletonStage('exit')
-    const timer = setTimeout(() => setSkeletonStage('hidden'), 260)
-    return () => clearTimeout(timer)
-  }, [previewReady])
 
   // 编辑草稿：700ms 防抖提交到项目 → 触发预览重载
   useEffect(() => {
@@ -342,42 +319,22 @@ export const WebProjectPanel = () => {
         <div className={styles.mainArea}>
           {view === 'preview' ? (
             <div className={styles.previewArea}>
-              {/* v1.46.0：写入中（building）或帧加载中 → 页面级骨架（浏览器栏 /
-                  主视觉 / 文本行 / 卡片 + shimmer + Pegtop Loader）。就绪后骨架
-                  240ms 淡出收场，iframe 以 fade+scale+blur 揭幕 —— 用户命令的
-                  «سكيلتون احترافي … يختفي بي انميشين … تظهر تصميم او صفحه»。 */}
-              {skeletonStage !== 'hidden' ? (
-                <PreviewSkeleton exiting={skeletonStage === 'exit'} />
-              ) : null}
-              {/* v1.23.0（架构决定 · 实测校准）：面板 iframe 是沙盒 opaque origin ——
-                  Chromium 不把沙盒帧请求派发给 Service Worker（实测 "Cannot GET /
-                  __gemo-preview/..." 落到静态服务器 404）。所以面板一律用
-                  projectRuntime 组装引擎的 srcdoc（全路径解析 + blob 资产 + 模块
-                  打包 —— 实测多文件项目在隔离帧内完整渲染）；真实 URL 服务器
-                  （serverBase）留给「新标签页打开」按钮 —— 顶级浏览上下文不受
-                  沙盒限制，SW 完整服务（刷新/历史/多页导航/HMR）。 */}
-              {/* v1.49.0（P3 — 白闪/卸载循环根修）：iframe 在 building 期间不再卸载 ——
-                  旧实现每个文件写入都把 iframe 摘掉（骨架 → 白页 → 揭幕 循环震荡，
-                  每个周期丢弃上一版好页面）。现在构建期间保留上一版好页面在骨架
-                  下方，收敛时才换新文档 —— 视觉连续、零白闪。 */}
+              {/* v1.56.0：نفس PreviewSurface الموحّد المستخدم في لوحة الـArtifact.
+                  building → يبقى المستند السابق تحت السكيلتون (زرن بلا وميض)،
+                  والـiframe لا يُفكّ إلا عند تبديل مستند حقيقي. */}
               {settledDoc ? (
-                <iframe
+                <PreviewSurface
                   key={runId}
-                  className={clsx(
-                    styles.frame,
-                    deviceClass,
-                    // v1.49.0（P8）：揭幕动画只在首次就绪播放 —— 每次重载都重放
-                    // 480ms blur 揭幕是「渲染质量差」观感的来源；blur 7px → 2.5px
-                    buildSeq <= 1 && styles.frameReveal,
-                    frameLoading && styles.frameHidden
-                  )}
                   title={project.title}
-                  sandbox="allow-scripts allow-modals"
                   srcDoc={settledDoc}
-                  onLoad={() => setFrameLoading(false)}
+                  widthClass={deviceClass}
+                  reveal={buildSeq <= 1}
+                  onOpenExternal={openInNewTab}
                 />
-              ) : skeletonStage === 'hidden' && assembleEmpty ? (
+              ) : assembleEmpty ? (
                 <div className={styles.assembleEmpty}>{t('webProjectAssembleEmpty')}</div>
+              ) : building ? (
+                <PreviewSurface title={project.title} srcDoc="" />
               ) : null}
             </div>
           ) : (

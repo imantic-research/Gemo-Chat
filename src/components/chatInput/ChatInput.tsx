@@ -37,6 +37,7 @@ import {
 } from '../../services/chat/drafts.js'
 import { stopReadAloud } from '../../services/speech/readAloud.js'
 import { Tooltip } from '../base/Tooltip.js'
+import { ModeSelector } from './ModeSelector.js'
 // v1.48.0：Tool approvals 迁居发送框内 —— + 旁的模式彩色盾形图标（原下方整行已拆）
 // v1.48.0：录音界面重设计（ChatGPT/Grok 同感）—— 录音/转写态接管输入区
 import { ensureApiKey } from '../settings/settingsDialogState.js'
@@ -606,6 +607,10 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
             会话头部右上角的 ModelSelectorTop，不再有两枚选择器同屏。
             v1.15.0（用户命令）：ContextMeter 从输入框移除 —— 输入区只留发送要用的控件。 */}
         <div ref={togglesRef} className={styles.toggles}>
+          {/* v1.56.0（مرجع الصورة 3）：Chat / Work 下拉 رجع — فاصل حقيقي بين
+              محرك الشات ومحرك الوكيل، بنفس صندوق الإرسال وبجانب +. */}
+          <ModeSelector sessionId={sessionId} />
+          <span className={styles.toggleDivider} aria-hidden />
           {/* v1.22.3（用户规格 Part 1）：+ 圆形按钮 → Tools Popover ——
               Upload + 四件套；上传仍走真实文件选择器（拖拽 / 粘贴同一管线）。
               模式入口已迁居侧栏顶部（mبدل الوضع المحذوف في v1.53.0）—— 发送框只留发送要用的控件。 */}

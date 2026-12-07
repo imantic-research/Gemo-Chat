@@ -419,6 +419,15 @@
   /* 宽度不够时自然换行，绝不压缩重叠、不隐藏标签（修复 effort / 质量档“空胶囊”问题） */
 }
 
+/* v1.56.0：Chat/Work 选择器与 + 之间的细竖线 —— 两种控件不同语义，不混在一起 */
+.toggleDivider {
+  flex-shrink: 0;
+  width: 1px;
+  height: 18px;
+  margin: 0 2px;
+  background: var(--dsw-alias-border-l2);
+}
+
 .collapsedToggles .toggleLabel {
   /* 保留：极端窄屏下的兜底（正常宽度下不再触发） */
   display: none;

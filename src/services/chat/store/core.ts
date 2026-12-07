@@ -75,6 +75,9 @@ type ChatState = {
   activeId: string | null
   /** 正在生成回复的会话 */
   streaming: Record<string, AbortController>
+  /** v1.56.0：最后一次「真实到达」的流事件时间戳（会话 → epoch ms）。
+   *  只由真实字节/阶段事件写入 —— 界面据此显示真实的静默时长，绝不伪造进度。 */
+  streamPulses: Record<string, number>
 }
 
 export const useChatStore = create<ChatState>(() => ({
@@ -87,9 +90,31 @@ export const useChatStore = create<ChatState>(() => ({
   sessionSaveErrors: {},
   activeId: null,
   streaming: {},
+  streamPulses: {},
 }))
 
 export const { getState: get, setState: set } = useChatStore
+
+/** v1.56.0：记录一次真实流事件（节流 400ms，避免逐字重渲染）。 */
+export const noteStreamPulse = (sessionId: string) => {
+  const now = Date.now()
+  const previous = get().streamPulses[sessionId]
+  if (previous !== undefined && now - previous < 400) {
+    return
+  }
+  set((state) => ({ streamPulses: { ...state.streamPulses, [sessionId]: now } }))
+}
+
+export const clearStreamPulse = (sessionId: string) => {
+  if (get().streamPulses[sessionId] === undefined) {
+    return
+  }
+  set((state) => {
+    const next = { ...state.streamPulses }
+    delete next[sessionId]
+    return { streamPulses: next }
+  })
+}
 export const sortSessions = (sessions: SessionSummary[]) =>
   [...sessions].sort((a, b) => b.updatedAt - a.updatedAt)
 

@@ -17,6 +17,10 @@ export const StopPill = ({ sessionId }: { sessionId: string }) => {
   const t = useTranslate()
   const isMobile = useIsMobile()
   const [elapsed, setElapsed] = useState(0)
+  // v1.56.0（用户投诉 «مش ريال تايم»）：最后一笔真实输出的时间戳 —— 只在真实
+  // 字节/阶段事件时由 store 写入（noteStreamPulse）。静默秒数由它推导，绝不
+  // 用计时器伪造进度。
+  const pulse = useChatStore((state) => state.streamPulses[sessionId])
   const startedAtRef = useRef(Date.now())
 
   useEffect(() => {
@@ -60,6 +64,8 @@ export const StopPill = ({ sessionId }: { sessionId: string }) => {
   const minutes = Math.floor(elapsed / 60)
   const seconds = elapsed % 60
   const timer = `${minutes}:${String(seconds).padStart(2, '0')}`
+  // 真实静默 = 现在 − 最后一笔真实事件；不足 3s 视为正在输出（不闪标签）。
+  const quiet = pulse === undefined ? 0 : Math.max(0, Math.floor((Date.now() - pulse) / 1000) - 2)
 
   return (
     <div className={styles.wrapper}>
@@ -72,7 +78,9 @@ export const StopPill = ({ sessionId }: { sessionId: string }) => {
         <span className={styles.stopIcon}>
           <IconStopFill16 />
         </span>
-        <span className={styles.label}>{t('stopGenerating')}</span>
+        <span className={styles.label}>
+          {quiet > 0 ? t('stopGeneratingQuiet', { seconds: String(quiet) }) : t('stopGenerating')}
+        </span>
         <span className={clsx(styles.timer, elapsed === 0 && styles.timerMuted)}>{timer}</span>
         {!isMobile ? <span className={styles.esc}>Esc</span> : null}
       </button>

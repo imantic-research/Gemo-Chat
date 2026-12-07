@@ -24,7 +24,8 @@ import { Markdown } from '../markdown/Markdown.js'
 import { injectDeckRuntime } from '../../services/preview/deckRuntime.js'
 // v1.46.0：打印/导出 PDF（lucide 图标 —— 用户铁律：不自绘图标）
 import { Printer } from 'lucide-react'
-import { PreviewSkeleton } from './PreviewSkeleton.js'
+// v1.56.0：سطح معاينة واحد لكل المسارات (سكيلتون/فشل/إطار بمنطق واحد)
+import { PreviewSurface } from './PreviewSurface.js'
 import {
   closeArtifacts,
   currentArtifactCode,
@@ -83,7 +84,6 @@ export const ArtifactsPanel = () => {
   const liveStreaming = useArtifactsPanel((state) => state.liveStreaming)
   const [reloadKey, setReloadKey] = useState(0)
   const [tab, setTab] = useState<Tab>('preview')
-  const [frameLoading, setFrameLoading] = useState(true)
   const [showDiff, setShowDiff] = useState(false)
   // v9.6.1 Resizable Panels：钩子必须在早退之前（面板关闭时也保持同一钩子序）
   const isMobile = useIsMobile()
@@ -106,12 +106,6 @@ export const ArtifactsPanel = () => {
 
   // 切换 artifact / 版本 / 刷新时重新进入加载态。v1.40.0：draft 不再进依赖 ——
   // 流式增量只走 liveDoc 节奏通道，绝不把已可见的预览打回骨架屏。
-  useEffect(() => {
-    if (tab === 'preview') {
-      setFrameLoading(true)
-    }
-  }, [artifact?.entry, artifact?.activeVersion, artifact?.versions.length, reloadKey, tab])
-
   // SVG 片段与缺 <html> 的片段包进完整文档；href 解析相对基点用 about:srcdoc
   // v1.46.0：HTML 幻灯片（.slide ≥2）注入 Gemo Deck Runtime（导航/全屏/打印 PDF）
   //   —— 同一画布同一路径，无 slide 迹象的 HTML 一字节不动。
@@ -163,19 +157,9 @@ export const ArtifactsPanel = () => {
   // v1.49.0（P1）：骨架三阶段（与 WebProjectPanel 同语言）—— 骨架持有到
   // 「文档出现可渲染正文」为止（不再是第一个空壳 onLoad 就退场）；就绪后
   // 240ms 淡出收场，页面已在骨架下方完成渲染 —— 零白屏、零跳变。
+  // v1.56.0：الحمل/السكيلتون/الفشل انتقلت إلى PreviewSurface — لا منطق مكرر هنا.
   const displayDoc = liveStreaming ? liveDoc : srcDoc
-  const previewBooting = frameLoading || (liveStreaming && !docHasRenderableBody(displayDoc))
-  const [skeletonStage, setSkeletonStage] = useState<'show' | 'exit' | 'hidden'>('show')
-  const previewReady = !previewBooting && docHasRenderableBody(displayDoc)
-  useEffect(() => {
-    if (!previewReady) {
-      setSkeletonStage('show')
-      return
-    }
-    setSkeletonStage('exit')
-    const timer = setTimeout(() => setSkeletonStage('hidden'), 260)
-    return () => clearTimeout(timer)
-  }, [previewReady])
+  const hasBody = docHasRenderableBody(displayDoc)
 
   const codeLines = useMemo(() => code.split('\n'), [code])
 
@@ -374,23 +358,16 @@ export const ArtifactsPanel = () => {
           </div>
         ) : tab === 'preview' ? (
           <div className={styles.canvasArea}>
-            <div className={clsx(styles.canvas, !frameLoading && styles.canvasReady)}>
-              {/* v1.40.0 预览实时根修：iframe 常驻挂载，流式写入期间渲染固定节奏的
-                  增长文档（liveDoc）—— 用户看着页面边写边长；settle 后立即提交
-                  最终文档。
-                  v1.49.0（P1）：骨架持有到「文档出现可渲染正文」（docHasRenderableBody）
-                  —— 旧实现第一个空壳 onLoad 就退场 → 白屏看完整段流；就绪后骨架
-                  240ms 淡出收场（exit 动画与 WebProjectPanel 同语言）。
-                  v9.7.5：页面级骨架（浏览器栏 / 主视觉 / 文本行 / 卡片 + shimmer 扫光） */}
-              {skeletonStage !== 'hidden' ? <PreviewSkeleton exiting={skeletonStage === 'exit'} /> : null}
-              <iframe
-                ref={frameRef}
-                key={`${artifact.entry}-${artifact.activeVersion}-${artifact.versions.length}-${reloadKey}`}
-                className={clsx(styles.frame, frameLoading && styles.frameHidden)}
+            <div className={clsx(styles.canvas, hasBody && styles.canvasReady)}>
+              {/* v1.56.0：سطح المعاينة الموحّد — iframe حقيقي + سكيلتون أثناء
+                  التحميل فقط + حالة فشل صريحة (لا مستطيل أبيض صامت). */}
+              <PreviewSurface
+                key={`${artifact.entry}-${artifact.activeVersion}-${reloadKey}`}
                 title={t('artifactTabPreview')}
-                sandbox="allow-scripts allow-modals"
                 srcDoc={displayDoc}
-                onLoad={() => setFrameLoading(false)}
+                reveal
+                frameRef={frameRef}
+                onOpenExternal={openInNewTab}
               />
             </div>
           </div>

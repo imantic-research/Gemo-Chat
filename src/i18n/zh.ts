@@ -1221,6 +1221,17 @@ export const zh = {
   memoryClearConfirmTitle: '清空所有记忆？',
   memoryClearConfirmBody: '所有已保存的记忆将从本设备永久移除。',
   memoryCount: '已保存 {count} 条',
+  stopGeneratingQuiet: '处理中 · 静默 {seconds}s',
+  // v1.56.0 — 统一预览面的空态与加载失败态
+  previewEmptyBody: '暂时还没有可预览的内容，文件写入后会显示在这里。',
+  previewStalledBody: '预览未能完成加载，可在新标签页中打开检查。',
+  // v1.56.0 — 技能页签
+  skillsTabAll: '全部',
+  skillsTabPersonal: '个人',
+  skillsTabShared: '共享给我',
+  skillsTabWorkspace: '工作区',
+  skillsTabBuiltin: '内置',
+  skillsEmptyTab: '此分区暂无内容',
   skillsCenterTitle: '技能中心',
   skillsCenterSubtitle: '用专注的技能包扩展 Gemo —— 启用一个，它便指导每次回答',
   skillsTabSkills: '技能',

@@ -1251,6 +1251,17 @@ export const en = {
   memoryClearConfirmTitle: 'Clear all memories?',
   memoryClearConfirmBody: 'All saved memories will be permanently removed from this device.',
   memoryCount: '{count} saved',
+  stopGeneratingQuiet: 'Working · quiet {seconds}s',
+  // v1.56.0 — unified preview surface fallbacks
+  previewEmptyBody: 'There is nothing to preview yet. Files will appear here as they are written.',
+  previewStalledBody: 'The preview did not finish loading. Open it in a new tab to check it.',
+  // v1.56.0 — Skills page tabs (reference image 2)
+  skillsTabAll: 'All',
+  skillsTabPersonal: 'Personal',
+  skillsTabShared: 'Shared with me',
+  skillsTabWorkspace: 'Workspace',
+  skillsTabBuiltin: 'Built-in',
+  skillsEmptyTab: 'Nothing in this section yet',
   skillsCenterTitle: 'Skills Center',
   skillsCenterSubtitle: 'Extend Gemo with focused skill packs — enable one and it guides every reply',
   skillsTabSkills: 'Skills',

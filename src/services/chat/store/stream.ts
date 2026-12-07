@@ -178,12 +178,14 @@ import { dequeueQueuedSend } from './sendQueue.js'
 import { createLatestReminder } from '../latestReminder.js'
 import type { AssistantMessage, ReplyBlock } from '../types.js'
 import {
+  clearStreamPulse,
   deletingSessions,
   get,
   getSession,
   persist,
   replyWaiters,
   set,
+  noteStreamPulse,
   streamFlushes,
   titleRequests,
   toolCallHash,
@@ -390,6 +392,8 @@ export const streamReply = async (sessionId: string, initial: AssistantMessage, 
     if (controller.signal.aborted && get().streaming[sessionId] !== controller) {
       return
     }
+    // v1.56.0：每次真实落盘 = 一次真实脉搏 —— 界面据此显示「最后输出距今 Ns」。
+    noteStreamPulse(sessionId)
     updateReply(sessionId, reply)
   }
   streamFlushes.set(sessionId, flush)
@@ -4215,6 +4219,10 @@ export const streamReply = async (sessionId: string, initial: AssistantMessage, 
         ),
       }
     })
+    // v1.56.0：回合结束 —— 脉搏归零（不在下一回合伪造上一次的时间）。
+    if (get().streaming[sessionId] === undefined) {
+      clearStreamPulse(sessionId)
+    }
     // v1.22.0 Queued Sends：回合收尾（本控制器条目已摘除）时 flush 排队发送 ——
     // 只在本控制器仍拥有该会话时 flush（被接管的旧运行不触发，避免双发）。
     if (get().streaming[sessionId] === undefined) {
