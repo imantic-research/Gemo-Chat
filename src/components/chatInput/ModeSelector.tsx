@@ -17,8 +17,19 @@ import styles from './ModeSelector.module.css'
  *
  * 真实状态源与会话记录一致（session.mode）：会话内切换即 setSessionEngineMode
  * 并持久化；新对话（sessionId === null）写草稿，首条消息发送时如实移植。
+ *
+ * v1.59.0（用户命令 «غير مكانها من صندوق الشات لي في السلايدر فوق جنب كلمة
+ * Gemo… نفس فتح لما اضغط عليه»）：发送框里的实例整体迁出 —— 唯一入口挂到
+ * 侧栏顶部品牌行（Gemo Chat ▾ / Gemo Work ▾，ChatGPT 同款下拉，点开即开真实
+ * 浮层菜单，不是装饰文字）。variant="sider"：品牌行字号档（16px 与 wordmark 同级）。
  */
-export const ModeSelector = ({ sessionId }: { sessionId: string | null }) => {
+export const ModeSelector = ({
+  sessionId,
+  variant,
+}: {
+  sessionId: string | null
+  variant?: 'sider'
+}) => {
   const t = useTranslate()
   const draftAgent = useDrafts((state) => state.drafts.get(sessionId)?.agent ?? false)
   const sessionMode = useChatStore((state) => {
@@ -60,7 +71,7 @@ export const ModeSelector = ({ sessionId }: { sessionId: string | null }) => {
       <button
         type="button"
         ref={anchorRef}
-        className={clsx(styles.trigger, open && styles.triggerOpen)}
+        className={clsx(styles.trigger, variant === 'sider' && styles.triggerSider, open && styles.triggerOpen)}
         aria-haspopup="listbox"
         aria-expanded={open}
         aria-label={t('modeSelectorLabel')}

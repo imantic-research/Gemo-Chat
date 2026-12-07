@@ -38,6 +38,30 @@
   box-shadow: 0 0 0 2px var(--dsw-alias-brand-primary-opacity-18, rgba(57, 100, 254, 0.18));
 }
 
+/* v1.59.0 侧栏品牌行档位：字号与 wordmark 同级，点击区域更舒展（ChatGPT 侧栏标题同款） */
+.triggerSider {
+  height: 34px;
+  padding: 0 8px 0 2px;
+  border-radius: 12px;
+  font-size: 16px;
+  line-height: 22px;
+}
+
+.triggerSider .brand {
+  font-family: 'Geist', var(--dsw-font-family);
+  letter-spacing: -0.022em;
+  font-size: 17px;
+}
+
+.triggerSider .mode {
+  font-size: 16px;
+}
+
+.triggerSider .chevron {
+  width: 15px;
+  height: 15px;
+}
+
 .brand {
   font-weight: 700;
   color: var(--dsw-alias-label-primary);

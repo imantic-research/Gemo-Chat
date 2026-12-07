@@ -21,6 +21,8 @@ import { Welcome } from '../components/session/Welcome.js'
 import { AlphaWelcome } from '../components/session/AlphaWelcome.js'
 import { usePageNav } from '../services/nav.js'
 import { PluginCenter } from '../components/plugins/PluginCenter.js'
+// v1.59.0：技能详情页（点名字进详情看 SKILL.md 全文 + Mistral 同款操作条）
+import { SkillDetailPage } from '../components/plugins/SkillDetailPage.js'
 // v1.40.0：MyGemo 页面与导航已整体移除（用户命令）—— 不再引入
 import { SignInCard } from '../components/auth/SignInCard.js'
 import { SettingsDialog } from '../components/settings/SettingsDialog.js'
@@ -104,6 +106,8 @@ export const App = () => {
   const backgroundStyle = useSettings((state) => state.backgroundStyle)
   // v9.0 页面导航：chat（统一会话空间）/ plugins / my-gemo（v1.6.0：3D 并入 @3d）
   const page = usePageNav((state) => state.page)
+  // v1.59.0：skill-detail 页的目标技能 id（openPage('skill-detail', id) 携带）
+  const detailSkillId = usePageNav((state) => state.detailSkillId)
 
   usePreventPageScroll(isMobile)
 
@@ -218,6 +222,8 @@ export const App = () => {
               </div>
             ) : page === 'plugins' ? (
               <PluginCenter />
+            ) : page === 'skill-detail' && detailSkillId ? (
+              <SkillDetailPage skillId={detailSkillId} />
             ) : session ? (
               // v1.43.0: siderCollapsed prop 已随「选择器移至头部左缘」移除 ——
               // 标题不再需要让位逻辑（旧 withCollapsedSider 类退役，CSS 保留兼容）

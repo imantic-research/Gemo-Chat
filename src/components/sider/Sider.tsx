@@ -7,8 +7,8 @@ import {
   IconSearchOutline16,
   IconSelectListOutline16,
   IconUserOutline16,
-  IconWaypoints,
-  NewChatIcon,
+  FlaskConicalIcon,
+  MessageCircleIcon,
 } from '../base/icons.js'
 import { setSiderCollapsed, useSettings } from '../../services/settings.js'
 import { openPage, usePageNav } from '../../services/nav.js'
@@ -40,16 +40,18 @@ import { closeMobileSider, useMobileSider } from './mobileSiderState.js'
 // v1.54.0（用户规格 · 参考图 ChatGPT 侧栏）：顶排搜索图标 → 命令面板
 import { togglePalette } from '../palette/paletteState.js'
 import { SessionItem } from './SessionItem.js'
+// v1.59.0：Chat / Work 引擎选择器迁入侧栏品牌行（ChatGPT 同款下拉）
+import { ModeSelector } from '../chatInput/ModeSelector.js'
 import styles from './Sider.module.css'
 
 /** v1.40.0（用户命令）：My Gemo 页面与导航整体移除 —— 主导航只剩 Skills Center
  *  （Plugins = Lucide Waypoints）。侧栏顶排的模式胶囊保持不动。 */
 
-/** Skills Center 图标（v9.7.0 用户指定）：Lucide Waypoints —— 24 网格描线按导航尺寸渲染，
- *  与设置齿轮 / 会话图标同一细线语言，路径与比例保持 Lucide 原样不变形。
- *  v1.22.5：export —— 收起态图标轨（CollapsedSider）复用同一枚图标，不造新图形 */
+/** Skills Center 图标（v1.59.0 用户指定，路径原文来自用户命令）：Lucide
+ *  FlaskConical（锥形瓶）—— 与技能瓦片同一图标语义（实验 / 尝试），
+ *  展开态与收起态图标轨（CollapsedSider）复用同一枚图标，不造新图形 */
 export const PluginsNavIcon = () => (
-  <IconWaypoints className={styles.modeIcon} width={15} height={15} />
+  <FlaskConicalIcon className={styles.modeIcon} width={15} height={15} />
 )
 
 /** 批量选择图标：项目图标族（勾选框 + 行） */
@@ -159,12 +161,12 @@ export const Sider = ({ mobile = false }: { mobile?: boolean }) => {
   return (
     <div className={clsx(styles.sider, mobile && styles.mobile)}>
       <div className={styles.top}>
-        {/* v1.53.0（أمر المستخدم «شات وأجنت في محادثة واحدة بلا اختيار مسبق» +
-            «في السلايدر تزيل تبع اختيار بين Work and Chat»）：حُذف مبدّل الوضع
-            نهائيًّا — المحرك واحد والقرار من نص الطلب (engineRouting). الشعار
-            وحده بقي، بنفس لغة الـ wordmark. */}
+        {/* v1.59.0（用户命令 «غير مكانها … لي في السلايدر فوق جنب كلمه Gemo
+            مثل هيك تكون عادي Gemo Chat or Gemo Work و نفس فتح لما اضغط
+            عليه»）：品牌行整体换成 ChatGPT 同款引擎下拉 —— 点击展开真实
+            浮层菜单（不是装饰文字），状态源与会话/草稿一致。 */}
         <div className={styles.brand}>
-          <span className={styles.appName}>{t('appName')}</span>
+          <ModeSelector sessionId={activeId} variant="sider" />
         </div>
         <div className={styles.topActions}>
           {/* v1.54.0（用户规格）：搜索图标（参考图顶排第一枚）—— 打开命令面板 */}
@@ -206,7 +208,7 @@ export const Sider = ({ mobile = false }: { mobile?: boolean }) => {
         }}
       >
         <span className={styles.newChatIcon}>
-          <NewChatIcon />
+          <MessageCircleIcon width={15} height={15} />
         </span>
         {t('newChat')}
       </button>

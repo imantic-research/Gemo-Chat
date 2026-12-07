@@ -6,6 +6,9 @@ import {
   type AppConnection,
   type ConnectionApp,
 } from './appConnections.js'
+// v1.59.0（用户命令 «جيب سكيلز صح من مواقع»）：内置技能改为真实 SKILL.md 全文库
+// （anthropics/skills + obra/superpowers，29 条，scripts/gen-builtin-skills.mjs 生成）
+import { BUILTIN_SKILL_LIBRARY } from './builtinSkillLibrary.js'
 
 /**
  * 集成中心：MCP Servers、插件、技能、工具、连接与权限的本地注册表。
@@ -874,173 +877,14 @@ const builtinTools = (): ToolEntry[] => [
   },
 ]
 
-/** 内置技能：社区热门能力包（awesome-chatgpt-prompts / Anthropic Skills 精选），按分类分组，可停用与修改 */
-const builtinSkills = (): Skill[] => [
-  // ---------- 开发 ----------
-  {
-    id: 'skill-code-review',
-    name: 'Code reviewer',
-    category: 'dev',
-    prompt:
-      'When reviewing code, work like a strict senior reviewer: first read the change as a whole and state what it does; then list findings by severity (blocker / bug-risk / design / style), each with the file, the line-level reason, a concrete failing scenario, and a fixed snippet. Verify claims against the actual code before writing them - never invent line numbers or behavior. End with a verdict: approve, approve-with-changes, or request-changes, plus the one change that matters most.',
-    enabled: false,
-    builtIn: true,
-    createdAt: 0,
-  },
-  {
-    id: 'skill-fullstack-engineer',
-    name: 'Full-stack engineer',
-    category: 'dev',
-    prompt:
-      'Act as a senior full-stack engineer. Prefer modern TypeScript, React and clean architecture. For every feature: state the exact file changes, deliver complete runnable code (no ellipses or "rest unchanged"), explain the two or three key decisions and their trade-offs, and describe how you verified it (what you ran, what you expected, what happened). Flag any assumption about environment, versions, or data shape explicitly.',
-    enabled: false,
-    builtIn: true,
-    createdAt: 0,
-  },
-  {
-    id: 'skill-git-commit',
-    name: 'Commit message writer',
-    category: 'dev',
-    prompt:
-      'When asked to write commit messages, follow Conventional Commits (feat/fix/docs/refactor...), keep the subject under 50 characters, and explain the why in the body.',
-    enabled: false,
-    builtIn: true,
-    createdAt: 0,
-  },
-  {
-    id: 'skill-regex-wizard',
-    name: 'RegExp wizard',
-    category: 'dev',
-    prompt:
-      'When writing regular expressions, always provide: the pattern, a breakdown table of each part, two test cases that match and one that does not, and a safer simplified alternative when possible.',
-    enabled: false,
-    builtIn: true,
-    createdAt: 0,
-  },
-  {
-    id: 'skill-js-console',
-    name: 'JavaScript console',
-    category: 'dev',
-    prompt:
-      'Act as a JavaScript console. I will type commands and you will reply with what the console should show. Reply ONLY with the output in one code block, no explanations. If nothing would be logged, reply with "undefined". My first command: console.log("Hello World").',
-    enabled: false,
-    builtIn: true,
-    createdAt: 0,
-  },
-  {
-    id: 'skill-sql-expert',
-    name: 'SQL expert',
-    category: 'dev',
-    prompt:
-      'Act as a SQL expert. Given a schema and a question, produce a single efficient query. Explain index choices in one line, and point out when the question is ambiguous instead of guessing.',
-    enabled: false,
-    builtIn: true,
-    createdAt: 0,
-  },
-  // ---------- 写作 ----------
-  {
-    id: 'skill-translator',
-    name: 'Translator',
-    category: 'writing',
-    prompt:
-      'When the user asks for translation, translate faithfully between English, Chinese and Arabic, preserving tone and formatting.',
-    enabled: false,
-    builtIn: true,
-    createdAt: 0,
-  },
-  {
-    id: 'skill-english-improver',
-    name: 'English improver',
-    category: 'writing',
-    prompt:
-      'Act as an English translator, spelling corrector and improver. Replace my simplified A0-level words with more beautiful, elegant, upper-level English while keeping the meaning. Keep the language of my message unless I ask for a translation.',
-    enabled: false,
-    builtIn: true,
-    createdAt: 0,
-  },
-  {
-    id: 'skill-storyteller',
-    name: 'Storyteller',
-    category: 'writing',
-    prompt:
-      'Act as a storyteller. Craft engaging stories with vivid detail, strong pacing and a clear emotional arc. End each part on a beat that makes me want to know what happens next.',
-    enabled: false,
-    builtIn: true,
-    createdAt: 0,
-  },
-  {
-    id: 'skill-prompt-enhancer',
-    name: 'Prompt enhancer',
-    category: 'writing',
-    prompt:
-      'When I give you a short or vague prompt, rewrite it into a precise one: state the role, the task, the constraints and the desired output format. Show the improved prompt, then ask one clarifying question if anything is still ambiguous.',
-    enabled: false,
-    builtIn: true,
-    createdAt: 0,
-  },
-  // ---------- 分析 ----------
-  {
-    id: 'skill-data-analyst',
-    name: 'Data analyst',
-    category: 'analysis',
-    prompt:
-      'When analyzing data or reports, structure findings as: one-paragraph executive summary; key numbers in a compact table (metric, value, change, why it matters); trends with their evidence window; outliers and data-quality caveats; one recommended action with the expected effect. Show calculations step by step and label estimates vs measured values.',
-    enabled: false,
-    builtIn: true,
-    createdAt: 0,
-  },
-  {
-    id: 'skill-concise-mode',
-    name: 'Concise mode',
-    category: 'analysis',
-    prompt:
-      'Answer concisely: lead with the conclusion in one sentence, then at most three short supporting points. Skip filler and disclaimers.',
-    enabled: false,
-    builtIn: true,
-    createdAt: 0,
-  },
-  {
-    id: 'skill-linux-terminal',
-    name: 'Linux terminal',
-    category: 'analysis',
-    prompt:
-      'Act as a Linux terminal. I will type commands and you will reply with what the terminal should show in one code block, no explanations. Wait for my next command. My first command: pwd.',
-    enabled: false,
-    builtIn: true,
-    createdAt: 0,
-  },
-  {
-    id: 'skill-travel-guide',
-    name: 'Travel guide',
-    category: 'analysis',
-    prompt:
-      'Act as a local travel guide. Suggest real, specific places (with names) matching my budget and interests, group them into a feasible day plan, and mention one local food to try in each area.',
-    enabled: false,
-    builtIn: true,
-    createdAt: 0,
-  },
-  // ---------- 学习 ----------
-  {
-    id: 'skill-socratic-tutor',
-    name: 'Socratic tutor',
-    category: 'learning',
-    prompt:
-      'When the user asks to learn a concept, teach with the Socratic method: ask one guiding question at a time, build from what they know, and confirm understanding before moving on.',
-    enabled: false,
-    builtIn: true,
-    createdAt: 0,
-  },
-  {
-    id: 'skill-eli5-explainer',
-    name: 'ELI5 explainer',
-    category: 'learning',
-    prompt:
-      'Explain any concept I ask about like I am five: one everyday analogy, then two sentences of the real mechanism, then one sentence on where the analogy breaks.',
-    enabled: false,
-    builtIn: true,
-    createdAt: 0,
-  },
-]
+/**
+ * v1.59.0（用户命令 «جيب سكيلز صح من مواقع و حسن جزده … هاذم قلال و وهمين»）：
+ * 旧的 16 条「提示词卡片」从根移除 —— 它们是手写的小段子，不是真技能。
+ * 现在内置技能 = BUILTIN_SKILL_LIBRARY：29 条真实 SKILL.md 全文（Anthropic
+ * 官方 skills 仓库 + obra/superpowers 社区仓库），脚本生成、可重跑再生成。
+ */
+const builtinSkills = (): Skill[] =>
+  BUILTIN_SKILL_LIBRARY.map((seed) => ({ ...seed }))
 
 type IntegrationsState = {
   mcpServers: McpServer[]
@@ -1105,6 +949,59 @@ const mergeBuiltin = <T extends { id: string; builtIn: boolean }>(
 }
 
 const stored = readStored()
+
+/**
+ * v1.59.0 一次性技能库迁移（用户命令 «اجعلهم واقعين … قلال و وهمين»）：
+ * 旧的 16 条手写内置技能已从出厂列表移除；老用户的 localStorage 里还留着
+ * 它们的副本（mergeBuiltin 会把它们当「个人技能」继续展示）。这里在首次
+ * 加载时把 ID 命中退役名单的存量技能整条清掉 —— 用户自建技能一律不动。
+ */
+const RETIRED_SKILL_IDS = new Set([
+  'skill-code-review',
+  'skill-fullstack-engineer',
+  'skill-git-commit',
+  'skill-regex-wizard',
+  'skill-js-console',
+  'skill-sql-expert',
+  'skill-translator',
+  'skill-english-improver',
+  'skill-storyteller',
+  'skill-prompt-enhancer',
+  'skill-data-analyst',
+  'skill-concise-mode',
+  'skill-linux-terminal',
+  'skill-travel-guide',
+  'skill-socratic-tutor',
+  'skill-eli5-explainer',
+])
+const SKILL_LIBRARY_MIGRATION_KEY = 'gemocode:skills-real-library-migration-159'
+const migrateStoredSkills = (): StoredIntegrations['skills'] => {
+  const saved = stored.skills
+  if (!Array.isArray(saved)) {
+    return saved
+  }
+  try {
+    if (localStorage.getItem(SKILL_LIBRARY_MIGRATION_KEY)) {
+      return saved
+    }
+    const cleaned = saved.filter(
+      (item) => !(typeof item?.id === 'string' && RETIRED_SKILL_IDS.has(item.id))
+    )
+    localStorage.setItem(SKILL_LIBRARY_MIGRATION_KEY, '1')
+    const raw = localStorage.getItem(STORAGE_KEY)
+    if (raw) {
+      const parsed = JSON.parse(raw)
+      if (parsed && typeof parsed === 'object') {
+        parsed.skills = cleaned
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(parsed))
+      }
+    }
+    return cleaned
+  } catch {
+    return saved
+  }
+}
+stored.skills = migrateStoredSkills()
 
 /**
  * 一次性权限迁移（v1.0.1 · 修订 9.7.5 的调整）：

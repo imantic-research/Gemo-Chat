@@ -38,7 +38,6 @@ import {
 } from '../../services/chat/drafts.js'
 import { stopReadAloud } from '../../services/speech/readAloud.js'
 import { Tooltip } from '../base/Tooltip.js'
-import { ModeSelector } from './ModeSelector.js'
 // v1.57.0：命令面板（Ctrl/⌘+K）贴齐发送框 —— 挂载时登记真实 Composer 元素
 import { registerComposer } from './composerAnchor.js'
 // v1.48.0：Tool approvals 迁居发送框内 —— + 旁的模式彩色盾形图标（原下方整行已拆）
@@ -54,8 +53,8 @@ import { cloudChannelActive } from '../../services/providers/store.js'
 // v1.42.0（用户命令）：发送框内的 ModelSelector 已拆除 —— 会话头部右上角的
 // ModelSelectorTop 是唯一的模型选择器（Welcome 新对话页右上角也挂同一枚）。
 // components/settings/ModelSelector.tsx 保留在代码库中备用，仅不再挂载。
-// v1.22.3：模式选择器已迁居侧栏顶部（mبدل الوضع المحذوف في v1.53.0，ChatGPT 同款）——
-// 用户命令「زيله من صندوق ارسال غير مكانه」：发送框不再承载模式入口。
+// v1.59.0：ModeSelector 已迁居侧栏品牌行（«غير مكانها لي في السلايدر فوق
+// جنب كلمه Gemo»）—— 发送框彻底不再承载模式入口。
 import { DragMask, useFileDrop } from './DragMask.js'
 import { showToast } from '../base/toastState.js'
 import { ACCEPT, MAX_ZIP_SIZE_MB, useUploads } from '../../services/attachments.js'
@@ -618,10 +617,8 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
             会话头部右上角的 ModelSelectorTop，不再有两枚选择器同屏。
             v1.15.0（用户命令）：ContextMeter 从输入框移除 —— 输入区只留发送要用的控件。 */}
         <div ref={togglesRef} className={styles.toggles}>
-          {/* v1.56.0（مرجع الصورة 3）：Chat / Work 下拉 رجع — فاصل حقيقي بين
-              محرك الشات ومحرك الوكيل، بنفس صندوق الإرسال وبجانب +. */}
-          <ModeSelector sessionId={sessionId} />
-          <span className={styles.toggleDivider} aria-hidden />
+          {/* v1.59.0（用户命令 «غير مكانها من صندوق الشات لي في السلايدر»）：
+              Chat / Work 下拉已整体迁居侧栏品牌行 —— 发送框左排不再有模式入口。 */}
           {/* v1.22.3（用户规格 Part 1）：+ 圆形按钮 → Tools Popover ——
               Upload + 四件套；上传仍走真实文件选择器（拖拽 / 粘贴同一管线）。
               模式入口已迁居侧栏顶部（mبدل الوضع المحذوف في v1.53.0）—— 发送框只留发送要用的控件。 */}

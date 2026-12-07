@@ -1,27 +1,11 @@
 import clsx from 'clsx'
-// v1.43.0（用户命令 «جيب ايقونات من مواقع او ايقونات مكتبات ما تعمل انت او ترسمها»）：
-// 技能图标一律来自 lucide-react 图标库 —— 手绘 24 网格路径（SKILL_STYLE 旧表）
-// 从根移除。同一图标语义映射（code-review→Code2 等），瓦片视觉语言不变。
-import {
-  Code2,
-  Layers,
-  GitBranch,
-  Regex,
-  SquareTerminal,
-  Database,
-  Languages,
-  GraduationCap,
-  ScrollText,
-  WandSparkles,
-  ChartColumnBig,
-  AlignLeft,
-  Terminal,
-  Plane,
-  MessageCircleQuestion,
-  Lightbulb,
-  Sparkles,
-  type LucideIcon,
-} from 'lucide-react'
+// v1.59.0（用户命令 «ازل من جذور نظام تصميم ذاك تبع الايقونات… استعمل ايقونه هذه»）：
+// 技能图标系统从根重建 —— 旧的「每技能一枚彩色 lucide 徽记」规格表（SKILL_STYLE、
+// SkillGlyphId、skillGlyphOf）整体删除。新语言 = Mistral 同款极简 Flat：
+// 所有技能共用同一枚 FlaskConical（锥形瓶，路径原文来自用户命令，已入
+// base/icons.tsx）线稿，置于贴近底色的深色圆角方形容器（squircle）内，
+// 极淡描边、无渐变无阴影。App / MCP 品牌瓦片保留不变。
+import { FlaskConicalIcon } from '../base/icons.js'
 import type { ConnectionApp } from '../../services/integrations/appConnections.js'
 import { APP_ICON_TONE, ConnectionAppIcon, type IconTone } from '../settings/connectionIcons.js'
 import styles from './IconTile.module.css'
@@ -215,87 +199,17 @@ export const McpIconTile = ({
   </span>
 )
 
-// ---------- 技能瓦片（v1.43.0：图标全部来自 lucide-react，不再手绘） ----------
+// ---------- 技能瓦片（v1.59.0：全技能统一 FlaskConical squircle） ----------
 
-export type SkillGlyphId =
-  | 'code-review'
-  | 'fullstack'
-  | 'git'
-  | 'regex'
-  | 'console'
-  | 'sql'
-  | 'translate'
-  | 'english'
-  | 'story'
-  | 'prompt'
-  | 'data'
-  | 'concise'
-  | 'linux'
-  | 'travel'
-  | 'socratic'
-  | 'eli5'
-  | 'generic'
-
-/** 技能徽记规格：lucide 图标组件 + 技能品牌色（瓦片柔彩底逻辑不变） */
-type SkillSpec = {
-  color: string
-  Icon: LucideIcon
-}
-
-const SKILL_STYLE: Record<SkillGlyphId, SkillSpec> = {
-  'code-review': { color: '#22c55e', Icon: Code2 },
-  fullstack: { color: '#3b82f6', Icon: Layers },
-  git: { color: '#f97316', Icon: GitBranch },
-  regex: { color: '#a855f7', Icon: Regex },
-  console: { color: '#eab308', Icon: SquareTerminal },
-  sql: { color: '#6366f1', Icon: Database },
-  translate: { color: '#14b8a6', Icon: Languages },
-  english: { color: '#0ea5e9', Icon: GraduationCap },
-  story: { color: '#f43f5e', Icon: ScrollText },
-  prompt: { color: '#f59e0b', Icon: WandSparkles },
-  data: { color: '#06b6d4', Icon: ChartColumnBig },
-  concise: { color: '#64748b', Icon: AlignLeft },
-  linux: { color: '#facc15', Icon: Terminal },
-  travel: { color: '#38bdf8', Icon: Plane },
-  socratic: { color: '#8b5cf6', Icon: MessageCircleQuestion },
-  eli5: { color: '#4ade80', Icon: Lightbulb },
-  generic: { color: '#94a3b8', Icon: Sparkles },
-}
-
-/** 技能瓦片：柔彩底 + lucide 图标（主题自适应；品牌色描线由 currentColor 承担） */
-export const SkillIconTile = ({ glyph, size = 38 }: { glyph: SkillGlyphId; size?: TileSize }) => {
-  const spec = SKILL_STYLE[glyph] ?? SKILL_STYLE.generic
-  const { Icon } = spec
-  return (
-    <span
-      className={clsx(styles.tile, styles[`tile_${size}`])}
-      style={tileVars({ color: spec.color, inverted: `color-mix(in srgb, ${spec.color} 55%, #fff)` })}
-      aria-hidden
-    >
-      <Icon size={20} strokeWidth={1.6} aria-hidden />
-    </span>
-  )
-}
-
-/** 技能 id → 徽记（新技能缺省走 generic） */
-export const skillGlyphOf = (skillId: string): SkillGlyphId => {
-  const map: Record<string, SkillGlyphId> = {
-    'skill-code-review': 'code-review',
-    'skill-fullstack-engineer': 'fullstack',
-    'skill-git-commit': 'git',
-    'skill-regex-wizard': 'regex',
-    'skill-js-console': 'console',
-    'skill-sql-expert': 'sql',
-    'skill-translator': 'translate',
-    'skill-english-improver': 'english',
-    'skill-storyteller': 'story',
-    'skill-prompt-enhancer': 'prompt',
-    'skill-data-analyst': 'data',
-    'skill-concise-mode': 'concise',
-    'skill-linux-terminal': 'linux',
-    'skill-travel-guide': 'travel',
-    'skill-socratic-tutor': 'socratic',
-    'skill-eli5-explainer': 'eli5',
-  }
-  return map[skillId] ?? 'generic'
-}
+/**
+ * 技能瓦片（Mistral Skills 同款语言）：
+ * - 容器：圆角方形（squircle），底色与主题底色同族的深灰（浅色主题 = 中性
+ *   layer-2，深色主题 = 近黑 + 极淡白描边），Flat 无阴影；
+ * - 图形：FlaskConical 线稿，off-white（深色主题）/中性灰（浅色主题）；
+ * - 尺寸统一走 tile_* 档位（24 / 34 / 38 / 44 / 52）。
+ */
+export const SkillIconTile = ({ size = 34 }: { size?: TileSize }) => (
+  <span className={clsx(styles.tile, styles.skillTile, styles[`tile_${size}`])} aria-hidden>
+    <FlaskConicalIcon aria-hidden />
+  </span>
+)

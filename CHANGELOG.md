@@ -1,3 +1,74 @@
+# 1.59.0 — Skills Center من الجذور: سكيلز حقيقية (SKILL.md كاملة من anthropics/skills + obra/superpowers)، أيقونة القارورة الموحّدة، صفحة Skill بنصّها الكامل + شريط Mistral السفلي (Try/Disable)، مبدّل Gemo Chat/Work في السلايدر، Composer بنمط Claude 2026
+
+**التاريخ:** 2026-12-07
+**الأساس:** v1.58.0 — هذا الإصدار ينفّذ أوامر المستخدم حرفيًّا:
+«جيب سكيلز صح من مواقع و حسن جزده و استعملهم و جيب كثير هاذم قلال و وهمين …
+ازل من جذور نظام تصميم تبع الايقونات و استعمل ايقونه هذه … لم ا اضغط علي اسم
+سكيلز مش علي زر اقدر ادخل صفحه و تضهرلي شنوا مكتوب في سكيلز و من اسفل نفس
+تصميم Mistral ai طريقه Try skill و زر اخره Disable skill … في سلايدر غير
+ايقونه جنب Skills Center و جنب New chat … غير مكان اختيار work or chat من
+صندوق الشات لي في السلايدر فوق جنب كلمه Gemo … صلح مشكله ضغط عليهم».
+
+## 1) سكيلز حقيقية لا وهمية: مكتبة SKILL.md كاملة (services/integrations/builtinSkillLibrary.ts)
+- الـ 16 «مهارة» القديمة كانت تلميحات قصيرة مكتوبة يدويًّا — حُذفت من الجذر.
+- الآن 29 مهارة حقيقية بأسمائها ونصوصها الكاملة من مستودعات GitHub عامة:
+  **anthropics/skills** (docx / pdf / pptx / xlsx / doc-coauthoring / internal-comms /
+  mcp-builder / frontend-design / webapp-testing / skill-creator / canvas-design /
+  algorithmic-art / brand-guidelines / theme-factory / claude-api / academy-guide /
+  discernment-nudge / slack-gif-creator / web-artifacts-builder) و
+  **obra/superpowers** (brainstorming / systematic-debugging / test-driven-development /
+  writing-plans / verification-before-completion / requesting-code-review /
+  executing-plans / using-git-worktrees / dispatching-parallel-agents / writing-skills).
+- الملف مولَّد آليًّا بـ `scripts/gen-builtin-skills.mjs` (قابل لإعادة التشغيل):
+  يقرأ SKILL.md الأصلية، يفصل الـ frontmatter (اسم + وصف حقيقيان) عن الجسم،
+  ويسقّف النص بـ 12000 حرف مع إشارة مصدر صادقة للمهارات الأطول (claude-api).
+- الحقن في system prompt يبقى بسقف الميزانية نفسه (getSkillPrompt: 4000 لكل
+  مهارة / 24000 إجمالًا) — والمهارة الآن تحمل وصفها الحقيقي كسطر أول، فيعرض
+  Skills Center وصفًا صحيحًا لكل مهارة.
+- ترحيل لمرة واحدة (`gemocode:skills-real-library-migration-159`): يزيل نسخ
+  المهارات القديمة الـ 16 من localStorage دون مساس بمهارات المستخدم الذاتية.
+
+## 2) نظام أيقونات المهارات من الجذر: قارورة واحدة موحّدة داخل squircle (IconTile.tsx)
+- جدول الألوان القديم (SKILL_STYLE: لون لكل مهارة من lucide) حُذف نهائيًّا.
+- كل صف مهارة — وصفحة التفصيل — يحمل **FlaskConical** (الشيفرة التي أرسلها
+  المستخدم حرفيًّا، الآن في base/icons.tsx) داخل حاوية مربعة بحواف دائرية:
+  خلفية داكنة مماهية للخلفية + حدّ باهت جدًّا + أيقونة أوف-وايت مطفأة،
+  Flat بلا ظلال ولا تدرّجات — نفس لغة مرجع Mistral.
+
+## 3) صفحة Skill التفصيلية + شريط Mistral السفلي (SkillDetailPage.tsx)
+- الضغط على **اسم** المهارة (لا على المفتاح) يفتح صفحة تعرض نص SKILL.md
+  الكامل بعرض Markdown حقيقي (نفس سلسلة عرض الشات) + سهم رجوع + عنوان Skill
+  + أيقونة squircle + وصف + شارة حالة (Enabled/Disabled).
+- شريط سفلي sticky بمواصفات المستخدم الحرفية: حدّ علوي رفيع يفصل المحتوى،
+  حشوة من كل الجهات، زرّان كبسوليان بعرض كامل فوق بعضهما بفجوة 10px:
+  «Disable skill» رمادي داكن (#2A2A2A) بنص فاتح، و«Try skill» أبيض بنص أسود،
+  Flat بلا ظل. عند الإيقاف يتحوّل تلقائيًّا إلى «Enable skill» — التفعيل من
+  الزر متاح. «Try skill» يفعّل المهارة ويفتح شاتًّا جديدًا فورًا (toast صادق).
+
+## 4) إصلاح مشكلة الضغط من الجذر (Switch.module.css + PluginCenter.tsx)
+- مفتاح 36×22 كان صعب الضغط على اللمس: أُضيف حلقة لمس غير مرئية توسّع الهدف
+  إلى ≥44px (Apple HIG) بلا أي تغيير بصري.
+- صف القائمة صار زرًّا حقيقيًّا بمنطقة ضغط عبر الأيقونة والنص (hover + press)،
+  ومنطقة المفتاح تعمل stopPropagation — الضغط على المفتاح لن يفتح صفحة
+  التفصيل، والضغط على الاسم لن يبدّل المفتاح. صفر تعارض.
+
+## 5) السلايدر: أيقونتان جديدتان + مبدّل Gemo Chat/Work بجوار الشعار
+- «New chat» يستعمل MessageCircleIcon و«Skills Center» يستعمل FlaskConicalIcon
+  (الشيفرة التي أرسلها المستخدم؛ NewChatIcon الدائري القديم حُذف من الجذر،
+  والشريط المطوي يستعمل العينين الجديدتين نفسهما).
+- مبدّل Chat/Work انتقل من صندوق الإرسال إلى صف الشعار (ChatGPT Work 同款):
+  كبسولة «Gemo Chat ▾ / Gemo Work ▾» تفتح قائمة حقيقية عند الضغط — Work
+  («For getting work done») وChat («For everyday conversation») بعنوان
+  ملوّن ووصف رمادي و✓ على المختار؛ الحالة مصدرها الجلسة/المسودة نفسها
+  (setSessionEngineMode / setDraftAgent).
+
+## 6) Composer بنمط Claude 2026 من الجذور (ChatInput.module.css)
+- الظلال والأضواء الذهنية حُذفت: قشرة 24px بحدّ 1px هادئ وبلاط أرضية قريب
+  من الخلفية، والتركيز = إضاءة الحدّ فقط (لا هالة brand).
+- زر الإرسال دائرة Claude الحقيقية: كريمي (#f0eee6) بسهم داكن في الوضع
+  الداكن، وأسود (#1a1915) بسهم أبيض في الوضع الفاتح — Flat بلا وهج.
+- زر + صار دائرة كاملة، والـ placeholder «How can I help you today?».
+
 # 1.58.0 — جذر تسرب أدوات النصّ في الشات: أسوار `‎`write_file` و`gemodoc` تصبح تنفيذًا حقيقيًا، وسؤال يخرج بطاقة لا JSON، وسكوت ميكانيكي يُحذف، وCodeBlock/Preview بهوية ChatGPT 2026
 
 **التاريخ:** 2026-12-07

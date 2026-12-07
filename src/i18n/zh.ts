@@ -1258,6 +1258,17 @@ export const zh = {
   skillsEnabled: '已启用',
   skillsDisabled: '已停用',
   skillsEmptyTitle: '没有匹配的技能',
+  // v1.59.0 — 技能详情页（点名字进详情 · Mistral 同款吸底操作条）
+  skillDetailTitle: '技能',
+  skillDetailBack: '返回技能中心',
+  skillDetailInstructions: '这个技能做什么',
+  skillOpenAria: '打开技能 {name}',
+  skillDisable: '停用技能',
+  skillEnable: '启用技能',
+  skillTry: '试一试',
+  skillTried: '已启用「{name}」— 新对话已就绪',
+  skillStateOn: '已启用',
+  skillStateOff: '已停用',
   modelSelectorLabel: '模型',
   // v1.43.0：欢迎页重建 —— 标题按用户命令 «Welcome to Gemo»，能力卡片（界面语种跟随）
   // v1.48.4：身份统一 —— 与首启欢迎卡同呼 «Welcome to Gemo AI»
@@ -1355,7 +1366,7 @@ export const zh = {
   // v1.22.2：跟进建议（图标化重设计）的无障碍标签
   followUpsLabel: '建议的后续问题',
   // v1.22.1（用户规格）：极简 placeholder —— 输入框是一张白纸，模式由按钮决定。
-  chatInputPlaceholderUnified: '随便问点什么',
+  chatInputPlaceholderUnified: '今天我能帮你做些什么？',
 
   /* v1.22.0 Queued Sends */
   queuedSendChip: '消息已排队 —— 当前回复完成后自动发送',

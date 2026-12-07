@@ -1288,6 +1288,17 @@ export const en = {
   skillsEnabled: 'Enabled',
   skillsDisabled: 'Disabled',
   skillsEmptyTitle: 'No skills match your search',
+  // v1.59.0 — Skill 详情页（点名字进详情 · Mistral 同款吸底操作条）
+  skillDetailTitle: 'Skill',
+  skillDetailBack: 'Back to Skills Center',
+  skillDetailInstructions: 'What this skill does',
+  skillOpenAria: 'Open skill {name}',
+  skillDisable: 'Disable skill',
+  skillEnable: 'Enable skill',
+  skillTry: 'Try skill',
+  skillTried: '«{name}» enabled — new chat is ready to try it',
+  skillStateOn: 'Enabled',
+  skillStateOff: 'Disabled',
   modelSelectorLabel: 'Model',
   // v1.43.0：欢迎页（Manus 参考重建）—— 标题文案按用户命令 + 能力卡片
   // v1.48.4：身份统一 —— 与首启欢迎卡同呼 «Welcome to Gemo AI»
@@ -1386,7 +1397,7 @@ export const en = {
   // v1.22.2：跟进建议（图标化重设计）的无障碍标签
   followUpsLabel: 'Suggested follow-up questions',
   // v1.22.1（用户规格）：极简 placeholder —— 输入框是一张白纸，模式由按钮决定。
-  chatInputPlaceholderUnified: 'Ask anything',
+  chatInputPlaceholderUnified: 'How can I help you today?',
 
   /* v1.22.0 Queued Sends */
   queuedSendChip: 'Message queued — it will send automatically when the current reply finishes',

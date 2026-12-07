@@ -191,9 +191,13 @@ export default defineConfig(
     devServer: {
       // 云预览：托管域名是动态的（每次工作区重建都会变），所以不写死任何主机名 ——
       // 由环境变量注入允许列表（逗号分隔），本地开发不设置时行为与之前完全一致。
-      allowedHosts: process.env.GEMO_DEV_ALLOWED_HOSTS
-        ? process.env.GEMO_DEV_ALLOWED_HOSTS.split(',').map((host) => host.trim()).filter(Boolean)
-        : undefined,
+      // v1.59.0：`GEMO_DEV_ALLOWED_HOSTS=all` 允许网关代理的任意 Host（沙箱/预览环境）。
+      allowedHosts:
+        process.env.GEMO_DEV_ALLOWED_HOSTS === 'all'
+          ? ('all' as unknown as string[])
+          : process.env.GEMO_DEV_ALLOWED_HOSTS
+            ? process.env.GEMO_DEV_ALLOWED_HOSTS.split(',').map((host) => host.trim()).filter(Boolean)
+            : undefined,
       // 官方发现服务的 /models 预检（OPTIONS）返回 405，浏览器直连受限；
       // 开发模式下经同源代理转发，生产静态部署由内置模型快照兜底。
       proxy: [

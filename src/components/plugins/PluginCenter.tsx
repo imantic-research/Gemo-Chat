@@ -4,7 +4,8 @@ import { Search } from 'lucide-react'
 import { useTranslate } from '../../i18n/index.js'
 import { useIsMobile } from '../../app/viewport.js'
 import { toggleSkill, useIntegrations } from '../../services/integrations/store.js'
-import { SkillIconTile, skillGlyphOf } from './IconTile.js'
+import { SkillIconTile } from './IconTile.js'
+import { openPage } from '../../services/nav.js'
 import { Switch } from '../base/Switch.js'
 import { MobileHeader } from '../session/MobileHeader.js'
 import styles from './PluginCenter.module.css'
@@ -12,13 +13,16 @@ import styles from './PluginCenter.module.css'
 /**
  * Skills Center（v1.56.0 — إعادة واجهة من الجذور على المرجع «صورة 2»）：
  *
- * المراجع: عنوان مركزي «Skills» + زر بحث دائري على اليمين، ثم شريط تبويبات
- * (All / Personal / Built-in)، ثم قائمة صفوف مسطّحة: أيقونة + اسم + وصف سطر
- * واحد + مفتاح تشغيل/إيقاف على الطرف. لا شبكة كروت، لا ملخصات مكرّرة، لا
- * عناوين فرعية — نفس إيقاع الصفحة المرجعية.
+ * v1.59.0（用户命令）三处根改：
+ * 1. 图标：每行一枚 FlaskConical squircle 瓦片（见 IconTile.tsx 的 SkillIconTile），
+ *    旧「每技能一色」系统已从根移除。
+ * 2. 点击（«صلح مشكله ضغط عليهم»）：整行文本区是真按钮 —— 点名字进详情页看
+ *    SKILL.md 全文；开关拥有加大的隐形触区（Switch.module.css ::after），
+ *    且 actions 容器 stopPropagation —— 开关与导航互不抢点击。
+ * 3. 行为：开关 = 启用/停用（注入 system prompt 的同一真实状态）。
  *
- * الملاحظة الصادقة: التبويبين «Shared with me» و«Workspace» في المرجع لا
- * يقابلهما مصدر بيانات في هذا المشروع بعد؛ لم يُضافا كواجهة فارغة مزيّفة.
+ * المراجع: عنوان مركزي «Skills» + زر بحث دائري على اليمين، ثم شريط تبويبات،
+ * ثم قائمة صفوف مسطّحة: أيقونة + اسم + وصف سطر واحد + مفتاح تشغيل/إيقاف.
  */
 
 const SKILL_SUMMARY_MAX = 200
@@ -38,20 +42,32 @@ const skillPromptSummary = (prompt: string): string => {
 type SkillTab = 'all' | 'created' | 'personal' | 'builtin'
 
 const SkillRow = ({ id }: { id: string }) => {
+  const t = useTranslate()
   const skill = useIntegrations((state) => state.skills.find((entry) => entry.id === id))
   if (!skill) {
     return null
   }
   return (
-    <div className={styles.row}>
+    <div className={clsx(styles.row, styles.rowInteractive)}>
       <span className={styles.rowIcon}>
-        <SkillIconTile glyph={skillGlyphOf(skill.id)} size={34} />
+        <SkillIconTile size={34} />
       </span>
-      <span className={styles.rowText}>
-        <span className={styles.rowName}>{skill.name}</span>
-        <span className={styles.rowDesc}>{skillPromptSummary(skill.prompt)}</span>
-      </span>
-      <span className={styles.rowActions}>
+      {/* v1.59.0（用户命令 «لم ا اضغط علي اسم سكيلز مش علي زر اقدر ادخل صفحه»）：
+          文本区整体是真按钮 —— 点名字/描述打开技能详情页（全文 + 操作条）。 */}
+      <button
+        type="button"
+        className={styles.rowOpen}
+        onClick={() => openPage('skill-detail', skill.id)}
+        aria-label={t('skillOpenAria', { name: skill.name })}
+        title={skill.name}
+      >
+        <span className={styles.rowText}>
+          <span className={styles.rowName}>{skill.name}</span>
+          <span className={styles.rowDesc}>{skillPromptSummary(skill.prompt)}</span>
+        </span>
+      </button>
+      {/* 开关区：stopPropagation —— 点开关绝不触发进详情页（«صلح مشكله ضغط» 根修） */}
+      <span className={styles.rowActions} onClick={(event) => event.stopPropagation()}>
         <Switch checked={skill.enabled} onChange={(value) => toggleSkill(id, value)} label={skill.name} />
       </span>
     </div>

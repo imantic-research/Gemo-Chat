@@ -11,17 +11,16 @@
   cursor: text;
   font-size: 16px;
   line-height: var(--line-height);
-  /* v1.43.0（Manus 参考定稿）：26px 圆角外壳 + 1px l2 描边 + 抬升底
-     （bg-elevated）；hover 描边加深一档（l3），聚焦品牌色光环；
-     投影一层柔和 + 极轻环境影 —— 与参考截图的悬浮卡片同一质感。
+  /* v1.59.0（用户命令 «تبع aske Question ui لي يعمله نموذج عيده من جذور نفس
+     نمط Claude ai بي دقه 2026»）：Composer 视觉语言从根重做成 Claude 同款 ——
+     大圆角（24px）外壳 + 1px 细描边 + 贴底色的安静底；Flat 无投影、
+     无品牌色光环：聚焦只是描边提亮一档（Claude 的 focus 语义）。
      所有交互逻辑（@ 面板 / 附件 / 排队 / 停止 / 审批行）零改动。 */
-  border-radius: 26px;
+  border-radius: 24px;
   border: 1px solid var(--dsw-alias-border-l2);
   background: var(--dsw-alias-bg-elevated);
   overflow: hidden;
-  box-shadow:
-    0 8px 24px rgba(0, 0, 0, 0.07),
-    0 1px 2px rgba(0, 0, 0, 0.04);
+  box-shadow: none;
   transition:
     border-color 0.2s var(--ds-ease-out),
     box-shadow 0.2s var(--ds-ease-out);
@@ -30,13 +29,10 @@
     border-color: var(--dsw-alias-border-l3);
   }
 
-/* v1.43.0：聚焦光环随新外壳阴影统一（品牌色环 + 双层投影） */
+/* v1.59.0：聚焦 = 描边提亮（Claude 同款），不再有品牌色光环 */
   &:focus-within {
-    border-color: var(--dsw-alias-brand-primary);
-    box-shadow:
-      0 0 0 3px var(--dsw-alias-brand-primary-opacity-12),
-      0 8px 24px rgba(0, 0, 0, 0.07),
-      0 1px 2px rgba(0, 0, 0, 0.04);
+    border-color: color-mix(in srgb, var(--dsw-alias-label-primary) 26%, transparent);
+    box-shadow: none;
   }
 }
 
@@ -124,36 +120,21 @@
 }
 
 .session {
-  /* v1.40.0：会话内外壳阴影统一到 .wrapper 的柔和投影（显式声明保持类名有效） */
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.08);
+  /* v1.59.0（Claude 2026 · Flat）：会话内外壳同享无投影 —— 视觉与欢迎页一致 */
+  box-shadow: none;
 
   &:focus-within {
-    box-shadow:
-      0 0 0 3px var(--dsw-alias-brand-primary-opacity-12),
-      0 8px 24px rgba(0, 0, 0, 0.08);
+    box-shadow: none;
   }
 }
 
 .home {
-  /* 欢迎页：柔和投影之上保留大范围环境影（v1.13.0 身份）；
-     暗色主题维持无影 —— 黑影在深底上只添脏感 */
-  box-shadow:
-    0 8px 24px rgba(0, 0, 0, 0.08),
-    0 30px 60px 0 rgba(20, 24, 34, 0.05);
-
-  [data-ds-dark-theme] & {
-    box-shadow: none;
-  }
+  /* v1.59.0（Claude 2026 · Flat）：欢迎页大环境影移除 —— 外壳 = 描边 + 底色，
+     深浅主题一致（Claude 欢迎屏同款安静） */
+  box-shadow: none;
 
   &:focus-within {
-    box-shadow:
-      0 0 0 3px var(--dsw-alias-brand-primary-opacity-12),
-      0 8px 24px rgba(0, 0, 0, 0.08),
-      0 30px 60px 0 rgba(20, 24, 34, 0.06);
-
-    [data-ds-dark-theme] & {
-      box-shadow: 0 0 0 3px var(--dsw-alias-brand-primary-opacity-12);
-    }
+    box-shadow: none;
   }
 }
 
@@ -521,7 +502,7 @@
 /* ---------- v1.13.0 Composer（Codex 参照设计）新增控件 ---------- */
 
 /* + 附件按钮：左下角的安静圆触点（20px 线性加号），hover 轻底；
-   v1.44.0：放大到 32px（与更高的功能行同带） */
+   v1.44.0：放大到 32px；v1.59.0（Claude 2026）：正圆几何（radius 999px） */
 .plusButton {
   display: inline-flex;
   align-items: center;
@@ -531,7 +512,7 @@
   height: 32px;
   padding: 0;
   border: none;
-  border-radius: 10px;
+  border-radius: 999px;
   background: none;
   color: var(--dsw-alias-label-secondary);
   cursor: pointer;
@@ -585,19 +566,19 @@
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  /* v1.13.0（Codex 参照）：34px 圆形触点 + 上箭头；空草稿时是中性灰圆（不亮品牌色），
-     有内容即点亮品牌色 —— 状态如实反映可发送性（v1.44.0：32 → 34px） */
+  /* v1.59.0（Claude 2026 精确复刻）：34px 正圆 + 上箭头 ——
+     深色主题 = 奶油白圆底 + 近黑箭头；浅色主题 = 近黑圆底 + 白箭头
+     （Claude.ai 同一对颜色）；Flat 无光晕：hover 只提亮一档 + 微升 1px。 */
   width: 34px;
   height: 34px;
   margin-left: 6px;
   padding: 0;
   border: none;
   border-radius: 50%;
-  background: var(--dsw-alias-button-primary-fill);
-  /* 随主题色自动切换黑白，亮色主题色（琥珀 / 青色）下依然清晰 */
-  color: var(--dsw-alias-on-accent);
+  background: #f0eee6;
+  color: #1f1e1d;
   cursor: pointer;
-  box-shadow: var(--dsw-alias-brand-primary-shadow);
+  box-shadow: none;
   transition:
     background-color 0.18s var(--ds-ease-out, ease-out),
     color 0.18s var(--ds-ease-out, ease-out),
@@ -605,9 +586,9 @@
     box-shadow 0.18s var(--ds-ease-out, ease-out);
 
   &:not(.disabled):hover {
-    background: var(--dsw-alias-button-primary-hover);
+    background: #faf9f5;
     transform: translateY(-1px);
-    box-shadow: var(--dsw-alias-brand-primary-shadow-strong);
+    box-shadow: none;
   }
 
   &:not(.disabled):active {
@@ -620,6 +601,16 @@
     cursor: not-allowed;
     box-shadow: none;
   }
+}
+
+/* 浅色主题：近黑圆底 + 白箭头（Claude 亮色档同款） */
+body:not([data-ds-dark-theme]) .sendButton {
+  background: #1a1915;
+  color: #faf9f5;
+}
+
+body:not([data-ds-dark-theme]) .sendButton:not(.disabled):hover {
+  background: #2e2c26;
 }
 
 /* 圆形发送钮内的上箭头（Codex 参照） */
