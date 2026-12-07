@@ -87,6 +87,20 @@ test('csp: every remote script origin the source loads is allowed', () => {
   }
 })
 
+test('csp: firebase auth scripts (gapi + gstatic) are allowed in script-src', () => {
+  // v1.57.2 root fix — signInWithPopup loads https://apis.google.com/js/api.js
+  // (gapi) BEFORE it can open the auth window. A script-src without
+  // apis.google.com / www.gstatic.com makes the browser kill the request, no
+  // popup ever opens, and the store throws a generic failure. Removing either
+  // origin again must fail here instead of production.
+  const scriptSrc = directive('script-src')
+  assert.ok(scriptSrc.includes('https://apis.google.com'), 'script-src must allow https://apis.google.com (Firebase gapi loader)')
+  assert.ok(scriptSrc.includes('https://www.gstatic.com'), 'script-src must allow https://www.gstatic.com (Firebase auth helpers)')
+  // The Firebase-only relaxation must not leak into the other directives.
+  assert.ok(!directive('connect-src').includes('https://apis.google.com'), 'connect-src stays as-is (already allows https:)')
+  assert.ok(!directive('default-src').includes('https://apis.google.com'), 'default-src must stay self-only')
+})
+
 test('csp: wasm, blob workers and sandboxed previews are still possible', () => {
   const scriptSrc = directive('script-src')
   // Pyodide + esbuild-wasm need explicit wasm/eval allowances.

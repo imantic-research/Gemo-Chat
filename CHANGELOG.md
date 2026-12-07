@@ -1,3 +1,60 @@
+# 1.57.2 — إصلاح جذر «Google sign-in failed»: سماح CSP لمحمّل gapi، خريطة أخطاء النافذة الصادقة، وقواعد Firestore الرسمية
+
+**التاريخ:** 2026-12-07
+**الأساس:** v1.57.1 — لا تغيير في حلقة الوكيل ولا البثّ ولا الأدوات ولا الواجهة.
+هذا الإصدار يعالج بالدليل القاطع فشل زر «Continue with Google» على
+`gemo-ai.imanticresearch.workers.dev` (لقطات المستخدم: «Google sign-in failed.
+Please try again.» دون أن تُفتح أي نافذة).
+
+## 1) الجذر المُثبَت: CSP يخنق محمّل gapi قبل أن تُفتح النافذة أصلاً
+- عند الضغط على الزر يستدعي `signInWithPopup` سكربت
+  `https://apis.google.com/js/api.js` (gapi) **قبل** فتح نافذة تسجيل الدخول —
+  و`script-src` في `public/_headers` لم يسمح له، فقتل المتصفح الطلب
+  («violates ... script-src») فلا تُفتح نافذة إطلاقاً ويُرمى خطأ عام.
+- الإصلاح في `script-src` فقط: أُضيف `https://apis.google.com` و
+  `https://www.gstatic.com` — بقي كل ما سواه كما هو، دون `https:` ودون `*`،
+  و`connect-src`/`frame-src` لم تُمَسّ (كانت تسمح بـ https: أصلاً).
+- اختبار انحدار في `tests/security.test.mjs`: حذف أي من الأصلين يعثر
+  `npm run test:unit` بدل الإنتاج.
+
+## 2) الصدق عند فشل النافذة: كل رمز خطأ له رسالته
+- مساعد جديد في `auth/store.ts` (`popupFailureToastKey`) يستخدمه
+  Google/Apple/GitHub معاً:
+  `popup-closed-by-user` / `cancelled-popup-request` → صمت تام (المستخدم ألغى)؛
+  `popup-blocked` → «المتصفح اعترض نافذة تسجيل الدخول…»؛
+  `unauthorized-domain` → «هذا النطاق غير مصرّح — أضفه في Firebase →
+  Authentication → Settings → Authorized domains»؛
+  `operation-not-allowed` / `configuration-not-found` → المزوّد غير مُفعّل؛
+  `network-request-failed` / `network` → خطأ شبكة؛ ما عدا ذلك → رسالة المزوّد
+  الأصلية + `console.warn('[auth] popup sign-in failed:', code)` بالرمز الحقيقي.
+- حُذف مساعد `isDismissed()` القديم الذي كان يعامل `popup-blocked` كأنه
+  «إلغاء من المستخدم» ويكتمه — الآن كتمٌ فقط للإلغاء الفعلي.
+- مفتاحان لغويان جديدان في en/zh: `authErrPopupBlocked` و
+  `authErrUnauthorizedDomain` بجوار `authErrProviderDisabled`.
+
+## 3) قواعد Firestore الرسمية: `firebase/firestore.rules` (ملف جديد)
+- المصدر الرسمي الذي يَنشره صاحب المشروع في الكونسول: المستخدم يقرأ ملفه فقط
+  (وقائمة المجموعة ممنوعة دائماً)، `role` يُثبَّت على 'user' عند الإنشاء ولا
+  يستطيع أي عميل تغيير `role`/`createdAt`/`email`، أرصدة الـ credits تُقرأ
+  للمالك فقط وتُكتب من الـWorker عبر Admin SDK فقط (`/private` ممنوع تماماً)،
+  سجل `/usage` يقرؤه المالك ويكتبه الـWorker، وكل ما سواه مرفوض افتراضياً.
+- التطبيق نفسه لا يستخدم Firestore ولا يضيف أي SDK له — القواعد حماية
+  للمشروع في الكونسول وحدها.
+
+## 4) ما لا يصلحه الكود (على صاحب المشروع في الكونسول، ولا يُزيَّف):
+1. Firebase → Authentication → Settings → Authorized domains: إضافة
+   `gemo-ai.imanticresearch.workers.dev` — بدونها الخطأ التالي هو
+   `auth/unauthorized-domain` (وله الآن رسالة صادقة تشرح نفسها).
+2. مزوّد Apple غير مُفعّل (الـAPI يرجع «OPERATION_NOT_ALLOWED : Code flow is
+   not enabled for Apple») — إما تفعيله في الكونسول أو إخفاء الزر حتى يُفعَّل.
+3. نشر `firebase/firestore.rules` من هذه الشجرة في الكونسول
+   (أو `firebase deploy --only firestore:rules`).
+
+## 5) البوابات
+`npm run type` ✓ · `npm run lint` ✓ · `npm run test:unit` ✓ · `npm run build` ✓ —
+وإثبات حيّ: dev server على 3000 + متصفح فعلي يضغط «Continue with Google» فيُحمَّل
+`apis.google.com/js/api.js` بـ 200 بلا أي مخالفة CSP وتُفتح نافذة Google.
+
 # 1.57.1 — دمج الخط المتوازي في الشجرة الأحدث: event-stall، المعاينة اللحظية، رأس المعاينة المرجعي، تبويب Created، وعدّادات الصمت الصادقة
 
 **التاريخ:** 2026-12-07

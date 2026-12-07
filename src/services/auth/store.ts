@@ -203,12 +203,50 @@ export const refreshToken = async (): Promise<string> => {
 
 type AuthAction = () => Promise<void>
 
+type PopupProvider = 'Google' | 'Apple' | 'Github'
+
+/**
+ * v1.57.2（用户实测 «Google sign-in failed. Please try again.» 根修）：弹窗登录
+ * 失败不再一律折叠成笼统的 provider 文案。生产实况：CSP 拦下
+ * apis.google.com/js/api.js（gapi）时，signInWithPopup 在开窗之前就抛
+ * auth/popup-blocked —— 旧代码把它当「用户自己关了窗」静默掉，或与真实失败混成
+ * 一句 «failed. Please try again.»，用户重试一百次也不会成功。现在的映射：
+ * - popup-closed-by-user / cancelled-popup-request：用户自己关窗/取消 —— 静默；
+ * - popup-blocked：弹窗被拦（CSP 或浏览器拦截器）→ 指名道姓的弹窗文案；
+ * - unauthorized-domain：当前域名未在 Firebase Authorized domains 授权 → 指路文案；
+ * - operation-not-allowed / configuration-not-found：提供方未启用；
+ * - network-request-failed / network：网络错误；
+ * - 其余未知码：保留原 provider 文案，并把真实错误码打进 console 供诊断。
+ * 返回 null = 完全静默（用户主动取消，绝不该打扰）。
+ */
+const popupFailureToastKey = (
+  provider: PopupProvider,
+  error: unknown,
+): TranslationKey | null => {
+  const code = errorCodeOf(error)
+  if (!code) return `authFailed${provider}`
+  if (code.includes('popup-closed-by-user') || code.includes('cancelled-popup-request')) return null
+  if (code.includes('popup-blocked')) return 'authErrPopupBlocked'
+  if (code.includes('unauthorized-domain')) return 'authErrUnauthorizedDomain'
+  if (code.includes('operation-not-allowed') || code.includes('configuration-not-found')) {
+    return 'authErrProviderDisabled'
+  }
+  if (code.includes('network-request-failed') || code.includes('network')) return 'authErrNetwork'
+  console.warn('[auth] popup sign-in failed:', code)
+  return `authFailed${provider}`
+}
+
+const reportPopupFailure = (provider: PopupProvider, error: unknown): void => {
+  const key = popupFailureToastKey(provider, error)
+  if (key) showToast({ key, type: 'error' })
+}
+
 export const signInWithGoogle: AuthAction = async () => {
   try {
     await signInWithPopup(getGemoAuth(), googleProvider())
     useSignInDialog.getState().close()
   } catch (error) {
-    if (!isDismissed(error)) showToast({ key: 'authFailedGoogle', type: 'error' })
+    reportPopupFailure('Google', error)
   }
 }
 
@@ -217,7 +255,7 @@ export const signInWithApple: AuthAction = async () => {
     await signInWithPopup(getGemoAuth(), appleProvider())
     useSignInDialog.getState().close()
   } catch (error) {
-    if (!isDismissed(error)) showToast({ key: 'authFailedApple', type: 'error' })
+    reportPopupFailure('Apple', error)
   }
 }
 
@@ -227,7 +265,7 @@ export const signInWithGithub: AuthAction = async () => {
     await signInWithPopup(getGemoAuth(), githubProvider())
     useSignInDialog.getState().close()
   } catch (error) {
-    if (!isDismissed(error)) showToast({ key: 'authFailedGithub', type: 'error' })
+    reportPopupFailure('Github', error)
   }
 }
 
@@ -633,12 +671,6 @@ export const deleteGemoAccount = async (): Promise<DeleteAccountResult> => {
     return 'failed'
   }
 }
-
-const isDismissed = (error: unknown): boolean =>
-  typeof error === 'object' && error !== null && 'code' in error &&
-  ['auth/popup-closed-by-user', 'auth/cancelled-popup-request', 'auth/popup-blocked'].includes(
-    String((error as { code?: string }).code),
-  )
 
 const authErrorKey = async (error: unknown): Promise<TranslationKey> => {
   const code = typeof error === 'object' && error !== null && 'code' in error

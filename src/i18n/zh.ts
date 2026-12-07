@@ -1321,6 +1321,8 @@ export const zh = {
   authErrNetwork: '登录服务网络错误，请检查连接。',
   authErrUnknown: '登录失败，请重试。',
   authErrProviderDisabled: '该登录方式尚未在 Gemo 启用 —— 请先用邮箱登录，或稍后再试。',
+  authErrPopupBlocked: '浏览器拦截了登录弹窗 —— 请允许本站弹出窗口后重试。',
+  authErrUnauthorizedDomain: '当前域名尚未获得登录授权 —— 请在 Firebase → Authentication → Settings → Authorized domains 添加该域名。',
   authNeedToSignIn: '请先登录 —— 消息通过 Gemo Cloud 发送。',
   accountMenuLabel: '账户菜单',
   accountMenuAccount: '账户',

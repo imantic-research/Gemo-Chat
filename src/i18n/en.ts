@@ -1352,6 +1352,8 @@ export const en = {
   authErrNetwork: 'Network error reaching the sign-in service. Check your connection.',
   authErrUnknown: 'Sign-in failed. Please try again.',
   authErrProviderDisabled: 'This sign-in provider is not enabled yet for Gemo — use email sign-in or try again later.',
+  authErrPopupBlocked: 'The browser blocked the sign-in window. Allow pop-ups for this site, then try again.',
+  authErrUnauthorizedDomain: 'This address is not authorized for sign-in yet. Add it in Firebase → Authentication → Settings → Authorized domains.',
   authNeedToSignIn: 'Sign in to continue — messages run on Gemo Cloud.',
   accountMenuLabel: 'Account menu',
   accountMenuAccount: 'Account',
